@@ -60,7 +60,10 @@ struct FeishuConfigView: View {
                 configSectionLabel(L10n.FeishuConfig.auth, mode: mode)
                 Spacer()
                 Button {
-                    if let url = URL(string: "https://open.feishu.cn/page/openclaw?form=multiAgent") {
+                    let target = config.domain == "lark"
+                        ? "https://open.larksuite.com/app"
+                        : "https://open.feishu.cn/page/openclaw?form=multiAgent"
+                    if let url = URL(string: target) {
                         NSWorkspace.shared.open(url)
                     }
                 } label: {
@@ -121,7 +124,7 @@ struct FeishuConfigView: View {
             configRow(mode: mode, label: L10n.FeishuConfig.dmPolicy, hint: "FEISHU_DM_POLICY") {
                 ODSegmentedPicker(
                     selection: $config.dmPolicy,
-                    options: [("open", "open"), ("allowlist", "allowlist"), ("pairing", "pairing")]
+                    options: [("open", "open"), ("allowlist", "allowlist")]
                 )
             }
             configRowDivider(mode: mode)
@@ -133,6 +136,10 @@ struct FeishuConfigView: View {
             }
             configRowDivider(mode: mode)
             boolRow(label: L10n.FeishuConfig.requireMention, hint: "FEISHU_REQUIRE_MENTION", value: $config.requireMention)
+            configRowDivider(mode: mode)
+            configRow(mode: mode, label: L10n.FeishuConfig.botOwner, hint: "FEISHU_BOT_OWNER") {
+                configTextField(text: $config.botOwner, placeholder: "ou_xxxxxxxxxx")
+            }
             configRowDivider(mode: mode)
             configRow(mode: mode, label: L10n.FeishuConfig.allowedUsers, hint: "FEISHU_ALLOW_FROM") {
                 configTextField(text: $config.allowFrom, placeholder: "ou_abc,ou_def")

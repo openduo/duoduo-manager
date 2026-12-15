@@ -13,11 +13,30 @@ struct SessionService: Sendable {
         return try JSONDecoder().decode([SessionRegistryEntry].self, from: data)
     }
 
-    func alias(sessionKey: String, name: String?) async throws -> String {
+    func alias(sessionKey: String, name: String?, installedVersion: String? = nil) async throws -> String {
+        try await runSession(Self.aliasArguments(sessionKey: sessionKey, name: name, installedVersion: installedVersion))
+    }
+
+    static func aliasArguments(
+        sessionKey: String,
+        name: String?,
+        installedVersion: String?
+    ) -> [String] {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var args = ["alias", sessionKey]
-        args.append(trimmed.isEmpty ? "--clear" : trimmed)
-        return try await runSession(args)
+        if trimmed.isEmpty {
+            args.append("--clear")
+        } else {
+            args.append(trimmed)
+            if trimmed == "main",
+               DuoduoCompat.meetsMinimum(
+                   installed: installedVersion,
+                   minimum: DuoduoCompat.minVersionForMainSessionMove
+               ) {
+                args.append("--move")
+            }
+        }
+        return args
     }
 
     func notify(target: String, message: String, source: String = "duoduo-atc") async throws -> String {

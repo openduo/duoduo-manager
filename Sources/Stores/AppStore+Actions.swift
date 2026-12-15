@@ -160,14 +160,14 @@ extension AppStore {
                 daemonInstalledVersion: self.runtime.status.version,
                 channels: self.runtime.channels,
                 latestVersions: self.updates.latestVersions,
-                // Only reached on the npm-fallback path, where the package was
-                // updated without the daemon reloading. Attribute the restart
-                // to manager (see #13); the closure receives the just-installed
-                // version, which is what's on disk when the gate needs it.
+                // Reached on the npm-fallback path or when a pre-0.8.0 install
+                // boots the intermediate 0.9.0 bridge release before 0.9.1+.
+                // Attribute the restart to manager (see #13); the closure
+                // receives the just-installed version for the `--reason` gate.
                 restartDaemon: { installedVersion in
                     try await self.daemonService.restart(
                         extraEnv: [:],
-                        reason: "npm fallback upgrade in duoduo-manager",
+                        reason: "daemon upgrade in duoduo-manager",
                         installedVersion: installedVersion
                     )
                 },
@@ -208,7 +208,11 @@ extension AppStore {
 
     func aliasSession(_ sessionKey: String, name: String?) {
         executeCommand {
-            let output = try await self.sessionService.alias(sessionKey: sessionKey, name: name)
+            let output = try await self.sessionService.alias(
+                sessionKey: sessionKey,
+                name: name,
+                installedVersion: self.runtime.status.version
+            )
             await self.fetchDashboardStatus()
             return output
         }

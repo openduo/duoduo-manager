@@ -90,7 +90,7 @@ struct StatusRuntimeStreamPanel: View {
             return L10n.Status.eyebrowErrorSignal
         case "agent.result":
             return L10n.Status.eyebrowAgentOutput
-        case "channel.message":
+        case "channel.message", "channel.sent":
             return L10n.Status.eyebrowChannelFlow
         case "route.deliver":
             return L10n.Status.eyebrowRouteDelivery
@@ -113,6 +113,8 @@ struct StatusRuntimeStreamPanel: View {
                 Text("agent produced a result")
             case "channel.message":
                 Text("channel delivered a message")
+            case "channel.sent":
+                Text("session sent a channel message")
             default:
                 Text(event.type)
             }
@@ -129,6 +131,8 @@ struct StatusRuntimeStreamPanel: View {
             return event.payload?.summary
         case "agent.result", "channel.message":
             return event.payload?.text
+        case "channel.sent":
+            return event.payload?.sentSummaryText
         case "agent.error":
             return event.payload?.error ?? event.payload?.text
         case "route.deliver":

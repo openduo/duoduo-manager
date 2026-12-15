@@ -149,20 +149,38 @@ extension AppStore {
         return formatter.date(from: s) ?? Date()
     }
 
-    /// Per-protocol blended cache hit rate, matching the dashboard formula.
-    /// Anthropic: cache_read / (read + create + fresh_input).
-    /// Codex: cached / input_tokens.
+    /// Per-protocol blended cache hit rate, matching the upstream dashboard formula.
+    /// Anthropic & Pi: cache_read / (read + create + fresh_input).
+    /// Codex & Grok: cached / input_tokens.
+    /// Agy: cache_read / (read + fresh_input) (`cache_create` is not summed).
     /// Returns nil when no tagged drains exist yet (shows "--").
-    private static func blendedCacheRate(totals: UsageTotals) -> Int? {
+    static func blendedCacheRate(totals: UsageTotals) -> Int? {
         guard let cache = totals.cache else { return nil }
         let ant = cache.anthropic ?? CacheProtocolStats()
         let cdn = cache.codex ?? CacheProtocolStats()
+        let grk = cache.grok ?? CacheProtocolStats()
+        let agy = cache.agy ?? CacheProtocolStats()
+        let pi = cache.pi ?? CacheProtocolStats()
 
         let antTotal = (ant.cache_read_tokens ?? 0)
             + (ant.cache_create_tokens ?? 0)
             + (ant.fresh_input_tokens ?? 0)
-        let blendedSave = (ant.cache_read_tokens ?? 0) + (cdn.cached_tokens ?? 0)
-        let blendedTotal = antTotal + (cdn.input_tokens ?? 0)
+        let piTotal = (pi.cache_read_tokens ?? 0)
+            + (pi.cache_create_tokens ?? 0)
+            + (pi.fresh_input_tokens ?? 0)
+        let agyTotal = (agy.cache_read_tokens ?? 0)
+            + (agy.fresh_input_tokens ?? 0)
+
+        let blendedSave = (ant.cache_read_tokens ?? 0)
+            + (cdn.cached_tokens ?? 0)
+            + (grk.cached_tokens ?? 0)
+            + (agy.cache_read_tokens ?? 0)
+            + (pi.cache_read_tokens ?? 0)
+        let blendedTotal = antTotal
+            + (cdn.input_tokens ?? 0)
+            + (grk.input_tokens ?? 0)
+            + agyTotal
+            + piTotal
 
         guard blendedTotal > 0 else { return nil }
         return Int(round(Double(blendedSave) / Double(blendedTotal) * 100))

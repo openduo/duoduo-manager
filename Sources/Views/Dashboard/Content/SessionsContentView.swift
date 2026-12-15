@@ -164,6 +164,15 @@ struct SessionsContentView: View {
                         .font(.odMono(12, weight: .medium))
                         .foregroundStyle(OpenDuo.textPrimary)
                         .lineLimit(1)
+                    if s.main == "held" {
+                        Text("[main]")
+                            .font(.odMono(9))
+                            .foregroundStyle(OpenDuo.cyan300)
+                    } else if s.main == "candidate" {
+                        Text("[main?]")
+                            .font(.odMono(9))
+                            .foregroundStyle(OpenDuo.attention)
+                    }
                     if let runtimeCaption {
                         Text("[\(runtimeCaption)]")
                             .font(.odMono(9))

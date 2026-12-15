@@ -131,6 +131,42 @@ final class AppStoreTests: XCTestCase {
         XCTAssertEqual(store.dashboard.jobs.map(\.id), ["job-1"])
     }
 
+    func testBlendedCacheRateIncludesGrokAgyAndPiProtocols() {
+        let agyOnly = UsageTotals(
+            total_cost_usd: 0,
+            total_input_tokens: 100,
+            total_output_tokens: 20,
+            total_cache_read_tokens: 80,
+            total_tool_calls: 2,
+            cache: CacheBreakdown(
+                agy: CacheProtocolStats(
+                    cache_read_tokens: 80,
+                    cache_create_tokens: 500,
+                    fresh_input_tokens: 20
+                )
+            )
+        )
+        // Agy ignores cache_create in the denominator: 80 / (80 + 20) = 80%.
+        XCTAssertEqual(AppStore.blendedCacheRate(totals: agyOnly), 80)
+
+        let blended = UsageTotals(
+            total_cost_usd: 1.0,
+            total_input_tokens: 400,
+            total_output_tokens: 100,
+            total_cache_read_tokens: 250,
+            total_tool_calls: 5,
+            cache: CacheBreakdown(
+                anthropic: CacheProtocolStats(cache_read_tokens: 50, cache_create_tokens: 25, fresh_input_tokens: 25),
+                codex: CacheProtocolStats(cached_tokens: 60, input_tokens: 100),
+                grok: CacheProtocolStats(cached_tokens: 40, input_tokens: 100),
+                agy: CacheProtocolStats(cache_read_tokens: 70, cache_create_tokens: 999, fresh_input_tokens: 30),
+                pi: CacheProtocolStats(cache_read_tokens: 30, cache_create_tokens: 20, fresh_input_tokens: 50)
+            )
+        )
+        // Save = 50 + 60 + 40 + 70 + 30 = 250; Total = 100 + 100 + 100 + 100 + 100 = 500 -> 50%.
+        XCTAssertEqual(AppStore.blendedCacheRate(totals: blended), 50)
+    }
+
     func testFetchDashboardStatusPopulatesAllSessionsFromRegistry() async {
         let systemStatus = SystemStatus(
             sessions: [

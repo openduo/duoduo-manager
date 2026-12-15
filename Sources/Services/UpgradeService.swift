@@ -54,14 +54,25 @@ struct UpgradeService: Sendable {
     /// itself. The npm fallback only exists for CLIs too old to have the
     /// command — it updates the package but leaves any running daemon on
     /// the old code, so the caller must restart it (see `upgradeAll`).
-    private func upgradeDaemon() async throws -> (output: String, usedNpmFallback: Bool) {
+    /// Pass `pinnedVersion` (e.g. `"0.9.0"`) to install an exact intermediate
+    /// release instead of `latest`.
+    private func upgradeDaemon(pinnedVersion: String? = nil) async throws -> (output: String, usedNpmFallback: Bool) {
+        var upgradeArgs = ["upgrade"]
+        let npmSpec: String
+        if let pinnedVersion, !pinnedVersion.isEmpty {
+            upgradeArgs.append(pinnedVersion)
+            npmSpec = "@openduo/duoduo@\(pinnedVersion)"
+        } else {
+            npmSpec = "@openduo/duoduo"
+        }
+
         do {
-            let output = try await runCommand("duoduo", ["upgrade"], NodeRuntime.environment)
+            let output = try await runCommand("duoduo", upgradeArgs, NodeRuntime.environment)
             return (output, false)
         } catch {
             let output = try await runCommand(
                 "npm",
-                ["install", "-g", "@openduo/duoduo"],
+                ["install", "-g", npmSpec],
                 NodeRuntime.environment
             )
             return (output, true)
@@ -108,9 +119,35 @@ struct UpgradeService: Sendable {
         }
 
         if daemonNeedsUpdate, let latest = latestVersions["daemon"] {
+            var currentDaemonVersion = daemonInstalledVersion
+
+            // v0.9.1 dropped one-shot boot migrations for installs < 0.8.0.
+            // Step through 0.9.0 and boot it once (unconditionally, since a
+            // stopped daemon is not started by `duoduo upgrade` alone) before
+            // continuing to 0.9.1+. If 0.9.0 fails to boot, abort here rather
+            // than clobbering disk state with 0.9.1.
+            if DuoduoCompat.requiresV090BridgeUpgrade(installed: currentDaemonVersion, target: latest) {
+                let bridge = DuoduoCompat.bridgeVersionForPreV080Upgrade
+                try await runStep(
+                    L10n.Upgrade.updatingDaemon(from: currentDaemonVersion, to: bridge),
+                    target: .daemon,
+                    onProgress: onProgress
+                ) {
+                    _ = try await upgradeDaemon(pinnedVersion: bridge)
+                }
+                try await runStep(
+                    L10n.Upgrade.restartingDaemon,
+                    target: .daemon,
+                    onProgress: onProgress
+                ) {
+                    _ = try await restartDaemon(bridge)
+                }
+                currentDaemonVersion = bridge
+            }
+
             var usedNpmFallback = false
             try await runStep(
-                L10n.Upgrade.updatingDaemon(from: daemonInstalledVersion, to: latest),
+                L10n.Upgrade.updatingDaemon(from: currentDaemonVersion, to: latest),
                 target: .daemon,
                 onProgress: onProgress
             ) {

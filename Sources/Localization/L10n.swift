@@ -123,6 +123,7 @@ enum L10n {
         static let requireMention = String(localized: "feishuConfig.requireMention", bundle: bundle)
         static let requireMentionOn = String(localized: "feishuConfig.requireMentionOn", bundle: bundle)
         static let requireMentionOff = String(localized: "feishuConfig.requireMentionOff", bundle: bundle)
+        static let botOwner = String(localized: "feishuConfig.botOwner", bundle: bundle)
         static let allowedUsers = String(localized: "feishuConfig.allowedUsers", bundle: bundle)
         static let allowedGroups = String(localized: "feishuConfig.allowedGroups", bundle: bundle)
         static let render = String(localized: "feishuConfig.render", bundle: bundle)

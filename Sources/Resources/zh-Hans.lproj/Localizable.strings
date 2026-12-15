@@ -78,6 +78,7 @@
 "feishuConfig.requireMention" = "需要 @提及";
 "feishuConfig.requireMentionOn" = "群消息需要 @bot";
 "feishuConfig.requireMentionOff" = "群消息无需 @bot";
+"feishuConfig.botOwner" = "机器人所有者";
 "feishuConfig.allowedUsers" = "允许用户";
 "feishuConfig.allowedGroups" = "允许群组";
 "feishuConfig.render" = "渲染";

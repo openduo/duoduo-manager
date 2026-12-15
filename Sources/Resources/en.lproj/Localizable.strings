@@ -78,6 +78,7 @@
 "feishuConfig.requireMention" = "Require @Mention";
 "feishuConfig.requireMentionOn" = "@bot required for group messages";
 "feishuConfig.requireMentionOff" = "@bot not required for group messages";
+"feishuConfig.botOwner" = "Bot Owner";
 "feishuConfig.allowedUsers" = "Allowed Users";
 "feishuConfig.allowedGroups" = "Allowed Groups";
 "feishuConfig.render" = "Rendering";

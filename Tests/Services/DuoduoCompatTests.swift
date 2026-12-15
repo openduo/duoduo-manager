@@ -65,4 +65,71 @@ final class DuoduoCompatTests: XCTestCase {
             minimum: DuoduoCompat.minVersionForUnixSocket
         ))
     }
+
+    func testRequiresV090BridgeUpgradeOnlyAcrossV080FloorIntoV091Plus() {
+        XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.6.0", target: "0.9.1"))
+        XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.7.1", target: "0.9.2"))
+        XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.8.0", target: "0.9.1"))
+        XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.8.10", target: "0.9.1"))
+        XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.6.0", target: "0.9.0"))
+        XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: nil, target: "0.9.1"))
+    }
+
+    func testChannelStatusParserIgnoresNamedInstancesForDefaultCard() {
+        let output = """
+        feishu: stopped
+        package: @openduo/channel-feishu@0.9.1
+        pid: n/a
+        instance intl: running pid=54321
+        """
+
+        let info = ChannelService.parseChannelStatus("feishu", output)
+        XCTAssertFalse(info.isRunning)
+        XCTAssertEqual(info.version, "0.9.1")
+        XCTAssertEqual(info.pid, "")
+    }
+
+    func testChannelStatusParserReadsRunningDefaultInstanceAndPrereleaseVersion() {
+        let output = """
+        feishu: running
+        package: @openduo/channel-feishu@0.8.10-pre.1
+        pid: 12345
+        instance acme: stopped
+        """
+
+        let info = ChannelService.parseChannelStatus("feishu", output)
+        XCTAssertTrue(info.isRunning)
+        XCTAssertEqual(info.version, "0.8.10-pre.1")
+        XCTAssertEqual(info.pid, "12345")
+    }
+
+    func testChannelNotInstalledRecognizesCurrentCliPhrasings() {
+        XCTAssertTrue(ChannelService.isChannelNotInstalled("feishu not installed\n", channelType: "feishu"))
+        XCTAssertTrue(ChannelService.isChannelNotInstalled("The feishu channel is not installed here.", channelType: "feishu"))
+        XCTAssertTrue(ChannelService.isChannelNotInstalled("Channel plugin not installed: feishu", channelType: "feishu"))
+        XCTAssertFalse(ChannelService.isChannelNotInstalled("feishu: stopped\npackage: @openduo/channel-feishu@0.9.1\n", channelType: "feishu"))
+    }
+
+    func testSessionAliasArgumentsAppendsMoveForMainOnV087Plus() {
+        XCTAssertEqual(
+            SessionService.aliasArguments(sessionKey: "lark:oc_1", name: "main", installedVersion: "0.8.7"),
+            ["alias", "lark:oc_1", "main", "--move"]
+        )
+        XCTAssertEqual(
+            SessionService.aliasArguments(sessionKey: "lark:oc_1", name: "main", installedVersion: "0.9.1"),
+            ["alias", "lark:oc_1", "main", "--move"]
+        )
+        XCTAssertEqual(
+            SessionService.aliasArguments(sessionKey: "lark:oc_1", name: "main", installedVersion: "0.8.6"),
+            ["alias", "lark:oc_1", "main"]
+        )
+        XCTAssertEqual(
+            SessionService.aliasArguments(sessionKey: "lark:oc_1", name: "Journal", installedVersion: "0.9.1"),
+            ["alias", "lark:oc_1", "Journal"]
+        )
+        XCTAssertEqual(
+            SessionService.aliasArguments(sessionKey: "lark:oc_1", name: "  ", installedVersion: "0.9.1"),
+            ["alias", "lark:oc_1", "--clear"]
+        )
+    }
 }

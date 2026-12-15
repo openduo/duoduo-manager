@@ -41,9 +41,12 @@ final class DashboardModelsTests: XCTestCase {
             ],
             sessions: nil,
             cadence: nil,
-            transfer: nil,
+            transfer: [
+                "notify_unconsumed_hours": try decodeConfigEntry(#"{"value":1,"source":"default"}"#)
+            ],
             logging: [
                 "log_level": try decodeConfigEntry(#"{"value":"info","source":"env"}"#),
+                "log_runner_tool_events": try decodeConfigEntry(#"{"value":true,"source":"env"}"#),
                 "sdk_debug": try decodeConfigEntry(#"{"value":true,"source":"unset"}"#)
             ],
             sdk: [
@@ -51,7 +54,8 @@ final class DashboardModelsTests: XCTestCase {
                 "model_sonnet": try decodeConfigEntry(#"{"value":"glm-5","source":"env"}"#)
             ],
             paths: [
-                "work_dir": try decodeConfigEntry(#"{"value":"/tmp/work","source":"env"}"#)
+                "work_dir": try decodeConfigEntry(#"{"value":"/tmp/work","source":"env"}"#),
+                "kernel_dir": try decodeConfigEntry(#"{"value":"/tmp/kernel","source":"default"}"#)
             ],
             subconscious: nil
         )
@@ -59,10 +63,13 @@ final class DashboardModelsTests: XCTestCase {
         let dotenv = config.buildDotEnv()
 
         XCTAssertTrue(dotenv.contains("ALADUO_PORT=20233"))
+        XCTAssertTrue(dotenv.contains("ALADUO_NOTIFY_UNCONSUMED_HOURS=1"))
         XCTAssertTrue(dotenv.contains("ALADUO_LOG_LEVEL=info"))
+        XCTAssertTrue(dotenv.contains("ALADUO_LOG_RUNNER_TOOL_EVENTS=true"))
         XCTAssertTrue(dotenv.contains("ANTHROPIC_BASE_URL=https://example.com"))
         XCTAssertTrue(dotenv.contains("ANTHROPIC_DEFAULT_SONNET=glm-5"))
         XCTAssertTrue(dotenv.contains("ALADUO_WORK_DIR=/tmp/work"))
+        XCTAssertTrue(dotenv.contains("ALADUO_KERNEL_DIR=/tmp/kernel"))
         XCTAssertFalse(dotenv.contains("sdk_debug"))
     }
 
@@ -162,6 +169,63 @@ final class DashboardModelsTests: XCTestCase {
 
         XCTAssertEqual(withRuntime.runtime, "codex")
         XCTAssertNil(withoutRuntime.runtime)
+    }
+
+    func testPartitionConfigRequiresCooldownTicksToBeScheduled() throws {
+        let scheduled = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
+        { "name": "intuition-weaver", "enabled": true, "cooldown_ticks": 4, "max_duration_ms": 60000 }
+        """#.utf8))
+        let missingCooldown = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
+        { "name": "legacy-part", "enabled": true, "max_duration_ms": 60000 }
+        """#.utf8))
+        let disabled = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
+        { "name": "disabled-part", "enabled": false, "cooldown_ticks": 4, "max_duration_ms": 60000 }
+        """#.utf8))
+
+        XCTAssertTrue(scheduled.isScheduled)
+        XCTAssertFalse(missingCooldown.isScheduled)
+        XCTAssertFalse(disabled.isScheduled)
+    }
+
+    func testSessionRegistryEntryDecodesMainRoleFields() throws {
+        let entry = try JSONDecoder().decode(SessionRegistryEntry.self, from: Data(#"""
+        {
+          "session_key": "lark:oc_main",
+          "display_name": "main",
+          "kind": "channel",
+          "runtime": "agy",
+          "main": "held",
+          "main_since": "2026-12-01T00:00:00Z"
+        }
+        """#.utf8))
+
+        XCTAssertEqual(entry.runtime, "agy")
+        XCTAssertEqual(entry.main, "held")
+        XCTAssertEqual(entry.main_since, "2026-12-01T00:00:00Z")
+    }
+
+    func testChannelSentPayloadSummarizesTextOrAttachments() throws {
+        let textEvent = try JSONDecoder().decode(SpineEvent.self, from: Data(#"""
+        {
+          "id": "evt-1",
+          "type": "channel.sent",
+          "session_key": "lark:oc_1",
+          "ts": "2026-12-14T00:00:00Z",
+          "payload": { "text": "hello group" }
+        }
+        """#.utf8))
+        let fileEvent = try JSONDecoder().decode(SpineEvent.self, from: Data(#"""
+        {
+          "id": "evt-2",
+          "type": "channel.sent",
+          "session_key": "lark:oc_1",
+          "ts": "2026-12-14T00:00:01Z",
+          "payload": { "attachments": [{ "name": "report.pdf" }, { "name": "chart.png" }] }
+        }
+        """#.utf8))
+
+        XCTAssertEqual(textEvent.payload?.sentSummaryText, "hello group")
+        XCTAssertEqual(fileEvent.payload?.sentSummaryText, "[file: report.pdf, chart.png]")
     }
 
     private func decodeConfigEntry(_ json: String) throws -> ConfigEntry {

@@ -18,10 +18,10 @@ struct ChannelService: Sendable {
 
     func getChannelStatus(_ channelType: String) async throws -> ChannelInfo {
         let output = try await runDuoduo(["channel", channelType, "status"])
-        if isChannelNotInstalled(output, channelType: channelType) {
+        if Self.isChannelNotInstalled(output, channelType: channelType) {
             throw ShellError.executionFailed(output, exitCode: 0)
         }
-        return parseChannelStatus(channelType, output)
+        return Self.parseChannelStatus(channelType, output)
     }
 
     func startChannel(_ channelType: String, extraEnv: [String: String] = [:]) async throws -> String {
@@ -62,33 +62,60 @@ struct ChannelService: Sendable {
         )
     }
 
-    private func parseChannelStatus(_ channelType: String, _ output: String) -> ChannelInfo {
+    static func parseChannelStatus(_ channelType: String, _ output: String) -> ChannelInfo {
         var info = ChannelInfo(type: channelType, version: "", isRunning: false)
-        info.isRunning = output.contains("running")
+        let lines = output
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
 
-        if let versionRange = output.range(
-            of: "@openduo/channel-\(channelType)@([0-9.]+)", options: .regularExpression)
-        {
-            let versionString = String(output[versionRange])
+        // From duoduo v0.8.7, `duoduo channel feishu status` appends one
+        // `instance <name>: running|stopped [pid=<n>]` line per named instance
+        // after the default instance's block. Filter those out so a running
+        // named instance never makes a stopped default instance look running.
+        let defaultInstanceLines = lines.filter { !$0.lowercased().hasPrefix("instance ") }
+        let headerPrefix = "\(channelType.lowercased()):"
+        if let statusLine = defaultInstanceLines.first(where: { $0.lowercased().hasPrefix(headerPrefix) }) {
+            let statusValue = statusLine
+                .dropFirst(headerPrefix.count)
+                .trimmingCharacters(in: .whitespaces)
+                .lowercased()
+            info.isRunning = statusValue == "running" || statusValue.hasPrefix("running ")
+        } else {
+            info.isRunning = defaultInstanceLines.contains { $0.lowercased().contains("running") }
+        }
+
+        let defaultOutput = defaultInstanceLines.joined(separator: "\n")
+        if let versionRange = defaultOutput.range(
+            of: "@openduo/channel-\(channelType)@([A-Za-z0-9.+-]+)",
+            options: .regularExpression
+        ) {
+            let versionString = String(defaultOutput[versionRange])
             if let versionNum = versionString.components(separatedBy: "@").last {
                 info.version = versionNum
             }
         }
 
-        if let pidRange = output.range(of: "pid: ([0-9]+)", options: .regularExpression) {
-            let pidString = String(output[pidRange])
-            info.pid = pidString.replacingOccurrences(of: "pid: ", with: "")
+        for line in defaultInstanceLines {
+            if let pidRange = line.range(of: "^pid:\\s*([0-9]+)$", options: .regularExpression) {
+                let raw = String(line[pidRange])
+                let digits = raw.replacingOccurrences(of: "^pid:\\s*", with: "", options: .regularExpression)
+                info.pid = digits
+                break
+            }
         }
 
         return info
     }
 
-    private func isChannelNotInstalled(_ output: String, channelType: String) -> Bool {
+    static func isChannelNotInstalled(_ output: String, channelType: String) -> Bool {
         let lower = output.lowercased()
         let type = channelType.lowercased()
         return lower.contains("(no channel plugins installed)")
             || lower.contains("\(type): not installed")
             || lower.contains("\(type) not installed")
             || lower.contains("channel not installed")
+            || lower.contains("channel is not installed")
+            || lower.contains("channel plugin not installed")
     }
 }

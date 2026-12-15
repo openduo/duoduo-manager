@@ -287,6 +287,98 @@ final class UpgradeServiceTests: XCTestCase {
         let error = ShellError.executionFailed("first line\nsecond line", exitCode: 1)
         XCTAssertEqual(UpgradeService.shortReason(error), "first line")
     }
+
+    func testPreV080UpgradeToV091StepsThroughV090AndBootsOnce() async throws {
+        let recorder = CommandRecorder(results: [
+            .failure(ShellError.executionFailed("unknown command upgrade", exitCode: 1)),
+            .success("npm installed 0.9.0\n"),
+            .success("cli upgraded to 0.9.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let progress = ProgressRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.6.0",
+            channels: [],
+            latestVersions: ["daemon": "0.9.1"],
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" },
+            onProgress: { message, target in
+                progress.record(message, target)
+            }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.6.0 → 0.9.1"))
+        XCTAssertEqual(recorder.commands.map(\.executable), ["duoduo", "npm", "duoduo"])
+        XCTAssertEqual(recorder.commands.map(\.arguments), [
+            ["upgrade", "0.9.0"],
+            ["install", "-g", "@openduo/duoduo@0.9.0"],
+            ["upgrade"]
+        ])
+        XCTAssertEqual(restarts.calls, ["0.9.0"])
+        XCTAssertEqual(progress.messages, [
+            L10n.Upgrade.updatingDaemon(from: "0.6.0", to: "0.9.0"),
+            L10n.Upgrade.restartingDaemon,
+            L10n.Upgrade.updatingDaemon(from: "0.9.0", to: "0.9.1"),
+            L10n.Upgrade.refreshingSkills
+        ])
+    }
+
+    func testPreV080UpgradeAbortsBeforeV091WhenV090BootFails() async {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.0\n")
+        ])
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        do {
+            _ = try await service.upgradeAll(
+                daemonInstalledVersion: "0.7.1",
+                channels: [],
+                latestVersions: ["daemon": "0.9.1"],
+                restartDaemon: { _ in
+                    throw ShellError.executionFailed("boot migration failed", exitCode: 1)
+                },
+                stopChannel: { _ in "" },
+                syncChannel: { _ in "" },
+                startChannel: { _ in "" },
+                refreshSkills: { "" }
+            )
+            XCTFail("expected throw before installing 0.9.1")
+        } catch let error as UpgradeStepError {
+            XCTAssertEqual(error.step, L10n.Upgrade.restartingDaemon)
+            XCTAssertEqual(error.reason, "boot migration failed")
+            XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade", "0.9.0"]])
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
+    func testV080AndNewerUpgradeDirectlyToV091WithoutBridge() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.8.0",
+            channels: [],
+            latestVersions: ["daemon": "0.9.1"],
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.8.0 → 0.9.1"))
+        XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade"]])
+        XCTAssertEqual(restarts.calls, [])
+    }
 }
 
 private final class ProgressRecorder: @unchecked Sendable {

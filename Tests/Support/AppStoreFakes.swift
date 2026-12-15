@@ -74,7 +74,7 @@ struct FakeSessionService: SessionServicing {
         }
         return sessions
     }
-    func alias(sessionKey: String, name: String?) async throws -> String { aliasResult }
+    func alias(sessionKey: String, name: String?, installedVersion: String?) async throws -> String { aliasResult }
     func notify(target: String, message: String, source: String) async throws -> String { notifyResult }
     func archive(sessionKey: String) async throws -> String { archiveResult }
 }
