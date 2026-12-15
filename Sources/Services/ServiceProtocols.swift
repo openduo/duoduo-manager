@@ -36,7 +36,7 @@ protocol DashboardRPCServicing: Sendable {
 protocol SessionServicing: Sendable {
     var daemonURL: String { get }
     func listAll() async throws -> [SessionRegistryEntry]
-    func alias(sessionKey: String, name: String?) async throws -> String
+    func alias(sessionKey: String, name: String?, installedVersion: String?) async throws -> String
     func notify(target: String, message: String, source: String) async throws -> String
     func archive(sessionKey: String) async throws -> String
 }
@@ -52,6 +52,7 @@ protocol UpgradeServicing: Sendable {
         channels: [ChannelInfo],
         latestVersions: [String: String],
         restartDaemon: (String?) async throws -> String,
+        checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
         syncChannel: (String) async throws -> String,
         startChannel: (String) async throws -> String,

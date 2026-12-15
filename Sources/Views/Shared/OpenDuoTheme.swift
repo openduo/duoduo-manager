@@ -100,7 +100,7 @@ enum OpenDuo {
         switch type {
         case "agent.tool_use": return textSecondary
         case "agent.tool_result": return ok
-        case "agent.result": return cyan300
+        case "agent.result", "channel.sent": return cyan300
         case "route.deliver": return cyan200
         case "channel.message": return cyan100
         case "agent.error": return alert

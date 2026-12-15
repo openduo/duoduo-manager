@@ -95,6 +95,8 @@ struct EventRowView: View {
             routeDeliverSummary
         case "channel.message":
             channelMessageSummary
+        case "channel.sent":
+            channelSentSummary
         case "agent.error":
             agentErrorSummary
         default:
@@ -156,6 +158,15 @@ struct EventRowView: View {
         let text = (event.payload?.text ?? "").replacing("\n", with: " ")
         return HStack(spacing: 4) {
             Text(">").foregroundStyle(OpenDuo.cyan100)
+            Text(text).foregroundStyle(OpenDuo.textSecondary)
+        }
+        .font(.odMono(11))
+    }
+
+    private var channelSentSummary: some View {
+        let text = (event.payload?.sentSummaryText ?? "").replacing("\n", with: " ")
+        return HStack(spacing: 4) {
+            Text("->").foregroundStyle(OpenDuo.cyan300)
             Text(text).foregroundStyle(OpenDuo.textSecondary)
         }
         .font(.odMono(11))

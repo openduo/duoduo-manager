@@ -74,7 +74,7 @@ struct FakeSessionService: SessionServicing {
         }
         return sessions
     }
-    func alias(sessionKey: String, name: String?) async throws -> String { aliasResult }
+    func alias(sessionKey: String, name: String?, installedVersion: String?) async throws -> String { aliasResult }
     func notify(target: String, message: String, source: String) async throws -> String { notifyResult }
     func archive(sessionKey: String) async throws -> String { archiveResult }
 }
@@ -95,6 +95,7 @@ struct FakeUpgradeService: UpgradeServicing {
         channels: [ChannelInfo],
         latestVersions: [String: String],
         restartDaemon: (String?) async throws -> String,
+        checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
         syncChannel: (String) async throws -> String,
         startChannel: (String) async throws -> String,

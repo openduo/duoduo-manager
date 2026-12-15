@@ -128,11 +128,11 @@ struct ConfigContentView: View {
     }
 
     private func subconsciousCard(_ partitions: [PartitionConfig]) -> some View {
-        let enabled = partitions.filter(\.enabled).count
+        let scheduled = partitions.filter(\.isScheduled).count
         return sectionCard(
             icon: "brain",
             label: L10n.Dashboard.subconsciousTitle,
-            badge: "\(enabled)/\(partitions.count) active"
+            badge: L10n.Dashboard.subconsciousActive("\(scheduled)/\(partitions.count)")
         ) {
             VStack(spacing: 4) {
                 ForEach(partitions) { p in
@@ -194,23 +194,32 @@ struct ConfigContentView: View {
     }
 
     private func partitionRow(_ p: PartitionConfig) -> some View {
-        let cooldown = p.cooldown_ticks ?? 0
         let timeout = SharedPresentationFormatting.formatDuration(Double(p.max_duration_ms ?? 0))
+        let unscheduledWithoutCooldown = p.enabled && !p.isScheduled
 
         return HStack(spacing: 0) {
-            ODSignalDot(tint: OpenDuo.ok, isLive: p.enabled, diameter: 5)
+            if unscheduledWithoutCooldown {
+                ODStateTick(tint: OpenDuo.attention, size: 5)
+            } else {
+                ODSignalDot(tint: OpenDuo.ok, isLive: p.isScheduled, diameter: 5)
+            }
 
             Text(p.name)
                 .font(.odMono(10))
-                .foregroundStyle(p.enabled ? OpenDuo.textPrimary : OpenDuo.textMuted)
+                .foregroundStyle(p.isScheduled ? OpenDuo.textPrimary : (unscheduledWithoutCooldown ? OpenDuo.textSecondary : OpenDuo.textMuted))
                 .padding(.leading, 6)
 
             Spacer()
 
-            if cooldown > 0 {
+            if p.isScheduled, let cooldown = p.cooldown_ticks {
                 Text("cd:\(cooldown)t")
                     .font(.odMono(9))
                     .foregroundStyle(OpenDuo.textMuted)
+                    .padding(.trailing, 8)
+            } else if unscheduledWithoutCooldown {
+                Text(L10n.Dashboard.subconsciousNoCooldown)
+                    .font(.odMono(9))
+                    .foregroundStyle(OpenDuo.attention)
                     .padding(.trailing, 8)
             }
 

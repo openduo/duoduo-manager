@@ -78,6 +78,7 @@
 "feishuConfig.requireMention" = "需要 @提及";
 "feishuConfig.requireMentionOn" = "群消息需要 @bot";
 "feishuConfig.requireMentionOff" = "群消息无需 @bot";
+"feishuConfig.botOwner" = "机器人所有者";
 "feishuConfig.allowedUsers" = "允许用户";
 "feishuConfig.allowedGroups" = "允许群组";
 "feishuConfig.render" = "渲染";
@@ -216,10 +217,13 @@
 "status.eyebrow.channelFlow" = "Channel flow";
 "status.eyebrow.routeDelivery" = "Route delivery";
 "status.eyebrow.latestEvent" = "Latest event";
+"status.headline.channelSent" = "session sent a channel message";
 "dashboard.jobsTitle" = "jobs";
 "dashboard.configTitle" = "runtime config";
 "dashboard.live" = "live";
 "dashboard.subconsciousTitle" = "Subconscious";
+"dashboard.subconsciousNoCooldown" = "未设冷却";
+"dashboard.subconsciousActive %@" = "%@ 调度中";
 "dashboard.copyEventId" = "Copy event ID";
 "dashboard.copyRawJson" = "Copy raw JSON";
 "dashboard.expandJson" = "Expand JSON";

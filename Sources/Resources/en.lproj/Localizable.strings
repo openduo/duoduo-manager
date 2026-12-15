@@ -78,6 +78,7 @@
 "feishuConfig.requireMention" = "Require @Mention";
 "feishuConfig.requireMentionOn" = "@bot required for group messages";
 "feishuConfig.requireMentionOff" = "@bot not required for group messages";
+"feishuConfig.botOwner" = "Bot Owner";
 "feishuConfig.allowedUsers" = "Allowed Users";
 "feishuConfig.allowedGroups" = "Allowed Groups";
 "feishuConfig.render" = "Rendering";
@@ -216,10 +217,13 @@
 "status.eyebrow.channelFlow" = "Channel flow";
 "status.eyebrow.routeDelivery" = "Route delivery";
 "status.eyebrow.latestEvent" = "Latest event";
+"status.headline.channelSent" = "session sent a channel message";
 "dashboard.jobsTitle" = "jobs";
 "dashboard.configTitle" = "runtime config";
 "dashboard.live" = "live";
 "dashboard.subconsciousTitle" = "Subconscious";
+"dashboard.subconsciousNoCooldown" = "no cooldown";
+"dashboard.subconsciousActive %@" = "%@ active";
 "dashboard.copyEventId" = "Copy event ID";
 "dashboard.copyRawJson" = "Copy raw JSON";
 "dashboard.expandJson" = "Expand JSON";

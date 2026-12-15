@@ -148,6 +148,8 @@ struct SessionsContentView: View {
         }
 
         let displayName = s.display_name ?? s.session_key
+        let mainBadge = SharedPresentationFormatting.mainSessionBadge(s.main)
+        let mainSince = SharedPresentationFormatting.mainSessionSinceCaption(role: s.main, since: s.main_since)
         let runtimeCaption = SharedPresentationFormatting.sessionRuntimeCaption(
             runtime: active?.runtime ?? s.runtime,
             model: active?.model ?? s.model
@@ -164,6 +166,11 @@ struct SessionsContentView: View {
                         .font(.odMono(12, weight: .medium))
                         .foregroundStyle(OpenDuo.textPrimary)
                         .lineLimit(1)
+                    if let mainBadge {
+                        Text(mainBadge)
+                            .font(.odMono(9))
+                            .foregroundStyle(s.main == .held ? OpenDuo.textSecondary : OpenDuo.textMuted)
+                    }
                     if let runtimeCaption {
                         Text("[\(runtimeCaption)]")
                             .font(.odMono(9))
@@ -190,6 +197,12 @@ struct SessionsContentView: View {
 
                     if let lastEvent = s.last_event_at {
                         Text("last:\(SharedPresentationFormatting.timeAgo(lastEvent))")
+                            .font(.odMono(9))
+                            .foregroundStyle(OpenDuo.textMuted)
+                    }
+
+                    if let mainSince {
+                        Text(mainSince)
                             .font(.odMono(9))
                             .foregroundStyle(OpenDuo.textMuted)
                     }

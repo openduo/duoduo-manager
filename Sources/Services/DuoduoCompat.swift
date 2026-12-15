@@ -41,6 +41,44 @@ enum DuoduoCompat {
     /// the wrapper change merged in 0.5.0-pre.22.
     static let minVersionForNodeBinEnv = "0.5.0-rc.1"
 
+    /// Minimum installed duoduo version that can upgrade directly to 0.9.1+.
+    /// v0.9.1 dropped one-shot boot migrations for installs older than 0.8.0;
+    /// hosts below this floor must upgrade to `bridgeVersionForPreV080Upgrade`
+    /// (`0.9.0`) and boot the daemon once before moving to 0.9.1 or later.
+    static let minVersionForDirectV091Upgrade = "0.8.0"
+
+    /// First duoduo release that requires the `0.8.0` upgrade floor.
+    static let firstVersionRequiringV080Floor = "0.9.1"
+
+    /// Intermediate release used to run pre-0.8.0 one-shot boot migrations
+    /// before continuing to 0.9.1+.
+    static let bridgeVersionForPreV080Upgrade = "0.9.0"
+
+    /// Minimum installed duoduo version that reserves the `main` session alias
+    /// and accepts `--move` on `duoduo session alias <key> main --move`.
+    static let minVersionForMainSessionMove = "0.8.7"
+
+    /// True when upgrading directly from `installed` to `target` would cross
+    /// the v0.9.1 migration floor (`< 0.8.0` → `>= 0.9.1`, including `0.9.1-*`
+    /// pre-releases), requiring an intermediate install and daemon boot on
+    /// `0.9.0` first.
+    static func requiresV090BridgeUpgrade(installed: String?, target: String) -> Bool {
+        guard let installed, !installed.isEmpty, !target.isEmpty else { return false }
+        let isBelowFloor = !meetsMinimum(installed: installed, minimum: minVersionForDirectV091Upgrade)
+        let targetTriple = parseVersion(target).triple
+        let floorTriple = parseVersion(firstVersionRequiringV080Floor).triple
+        let targetsPostFloor = !targetTriple.lexicographicallyPrecedes(floorTriple)
+        return isBelowFloor && targetsPostFloor
+    }
+
+    /// Semver-aware `<` comparison that handles pre-release suffixes properly
+    /// (e.g. `0.8.0-pre.1 < 0.8.0`, unlike `String.compare(..., options: .numeric)`).
+    static func isStrictlyOlder(_ installed: String, than latest: String) -> Bool {
+        guard !installed.isEmpty, !latest.isEmpty, installed != latest else { return false }
+        return meetsMinimum(installed: latest, minimum: installed)
+            && !meetsMinimum(installed: installed, minimum: latest)
+    }
+
     /// Returns true if `installed` is at or above `minimum` under a
     /// simplified semver order: compare the numeric `MAJOR.MINOR.PATCH`
     /// triple first; if equal, a build with a pre-release suffix

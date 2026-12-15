@@ -140,6 +140,28 @@ final class ConfigStoreTests: XCTestCase {
         XCTAssertEqual(document.daemonUrl, "http://localhost:20444")
     }
 
+    func testFeishuConfigPersistsBotOwnerAndNormalizesLegacyPairingDmPolicy() throws {
+        try prepareEnv(
+            """
+            FEISHU_APP_ID=cli_test
+            FEISHU_APP_SECRET=sec_test
+            FEISHU_DM_POLICY=pairing
+            FEISHU_BOT_OWNER=ou_owner123
+            FEISHU_LOCALE=zh
+            """
+        )
+
+        var loaded = FeishuConfig.load()
+        XCTAssertEqual(loaded.dmPolicy, "open")
+        XCTAssertEqual(loaded.botOwner, "ou_owner123")
+
+        loaded.save()
+        let saved = try String(contentsOf: envURL, encoding: .utf8)
+        XCTAssertTrue(saved.contains("FEISHU_BOT_OWNER=ou_owner123"))
+        XCTAssertFalse(saved.contains("FEISHU_DM_POLICY=pairing"))
+        XCTAssertTrue(saved.contains("FEISHU_LOCALE=zh"))
+    }
+
     private func prepareEnv(_ content: String) throws {
         try FileManager.default.createDirectory(at: envURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try content.write(to: envURL, atomically: true, encoding: .utf8)
