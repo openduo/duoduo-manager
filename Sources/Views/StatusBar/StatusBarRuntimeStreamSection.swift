@@ -114,7 +114,7 @@ struct StatusRuntimeStreamPanel: View {
             case "channel.message":
                 Text("channel delivered a message")
             case "channel.sent":
-                Text("session sent a channel message")
+                Text(L10n.Status.headlineChannelSent)
             default:
                 Text(event.type)
             }

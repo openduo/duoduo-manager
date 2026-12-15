@@ -90,7 +90,7 @@ final class AppStore {
         guard !installedVersion.isEmpty,
               let latest = updates.latestVersions[type], !latest.isEmpty
         else { return false }
-        return installedVersion.compare(latest, options: .numeric) == .orderedAscending
+        return DuoduoCompat.isStrictlyOlder(installedVersion, than: latest)
     }
 
     var hasDuoduoUpdate: Bool {

@@ -217,10 +217,13 @@
 "status.eyebrow.channelFlow" = "Channel flow";
 "status.eyebrow.routeDelivery" = "Route delivery";
 "status.eyebrow.latestEvent" = "Latest event";
+"status.headline.channelSent" = "session sent a channel message";
 "dashboard.jobsTitle" = "jobs";
 "dashboard.configTitle" = "runtime config";
 "dashboard.live" = "live";
 "dashboard.subconsciousTitle" = "Subconscious";
+"dashboard.subconsciousNoCooldown" = "未设冷却";
+"dashboard.subconsciousActive %@" = "%@ 调度中";
 "dashboard.copyEventId" = "Copy event ID";
 "dashboard.copyRawJson" = "Copy raw JSON";
 "dashboard.expandJson" = "Expand JSON";

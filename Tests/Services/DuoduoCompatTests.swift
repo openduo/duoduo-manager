@@ -69,10 +69,19 @@ final class DuoduoCompatTests: XCTestCase {
     func testRequiresV090BridgeUpgradeOnlyAcrossV080FloorIntoV091Plus() {
         XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.6.0", target: "0.9.1"))
         XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.7.1", target: "0.9.2"))
+        XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.7.1", target: "0.9.1-rc.1"))
+        XCTAssertTrue(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.8.0-pre.1", target: "0.9.1"))
         XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.8.0", target: "0.9.1"))
         XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.8.10", target: "0.9.1"))
         XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: "0.6.0", target: "0.9.0"))
         XCTAssertFalse(DuoduoCompat.requiresV090BridgeUpgrade(installed: nil, target: "0.9.1"))
+    }
+
+    func testIsStrictlyOlderHandlesPrereleaseSuffixes() {
+        XCTAssertTrue(DuoduoCompat.isStrictlyOlder("0.8.0-pre.1", than: "0.8.0"))
+        XCTAssertFalse(DuoduoCompat.isStrictlyOlder("0.8.0", than: "0.8.0-pre.1"))
+        XCTAssertFalse(DuoduoCompat.isStrictlyOlder("0.9.1", than: "0.9.1"))
+        XCTAssertTrue(DuoduoCompat.isStrictlyOlder("0.9.0", than: "0.9.1-rc.1"))
     }
 
     func testChannelStatusParserIgnoresNamedInstancesForDefaultCard() {

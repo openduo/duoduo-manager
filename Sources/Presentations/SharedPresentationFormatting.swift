@@ -109,6 +109,22 @@ enum SharedPresentationFormatting {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    static func mainSessionBadge(_ role: MainSessionRole?) -> String? {
+        switch role {
+        case .held:
+            return "[main]"
+        case .candidate:
+            return "[main?]"
+        case nil:
+            return nil
+        }
+    }
+
+    static func mainSessionSinceCaption(role: MainSessionRole?, since: String?) -> String? {
+        guard role == .held, let since = normalizedRuntime(since) else { return nil }
+        return "main:\(timeAgo(since))"
+    }
+
     static func jobDetail(_ job: JobInfo, running: Bool) -> String {
         if running, let last = job.state?.last_run_at {
             return timeAgo(last)

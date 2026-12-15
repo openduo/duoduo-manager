@@ -91,6 +91,11 @@ struct SessionModelInfo: Decodable, Sendable {
 
 // MARK: - duoduo session list
 
+enum MainSessionRole: String, Decodable, Sendable, Equatable {
+    case held
+    case candidate
+}
+
 struct SessionRegistryEntry: Decodable, Sendable, Identifiable {
     var id: String { session_key }
     let session_key: String
@@ -104,8 +109,8 @@ struct SessionRegistryEntry: Decodable, Sendable, Identifiable {
     let orphan: Bool?
     let runtime: String?
     let model: SessionModelInfo?
-    /// Main-session role status (`"held"` | `"candidate"`, duoduo 0.8.7+).
-    let main: String?
+    /// Main-session role status (`held` | `candidate`, duoduo 0.8.7+).
+    let main: MainSessionRole?
     let main_since: String?
 
     var lastErrorText: String? { last_error?.value }
@@ -122,7 +127,7 @@ struct SessionRegistryEntry: Decodable, Sendable, Identifiable {
         orphan: Bool?,
         runtime: String? = nil,
         model: SessionModelInfo? = nil,
-        main: String? = nil,
+        main: MainSessionRole? = nil,
         main_since: String? = nil
     ) {
         self.session_key = session_key
@@ -214,6 +219,33 @@ struct CacheBreakdown: Decodable, Sendable {
         self.agy = agy
         self.pi = pi
     }
+
+    /// Per-protocol blended prompt-cache hit rate:
+    /// - Anthropic & Pi: `cache_read / (cache_read + cache_create + fresh_input)`
+    /// - Codex & Grok: `cached_tokens / input_tokens`
+    /// - Agy: `cache_read / (cache_read + fresh_input)` (`cache_create` is not summed)
+    func blendedHitRate() -> Int? {
+        let ant = anthropic ?? CacheProtocolStats()
+        let cdn = codex ?? CacheProtocolStats()
+        let grk = grok ?? CacheProtocolStats()
+        let agyStats = agy ?? CacheProtocolStats()
+        let piStats = pi ?? CacheProtocolStats()
+
+        let agyTotal = (agyStats.cache_read_tokens ?? 0) + (agyStats.fresh_input_tokens ?? 0)
+        let blendedSave = (ant.cache_read_tokens ?? 0)
+            + (cdn.cached_tokens ?? 0)
+            + (grk.cached_tokens ?? 0)
+            + (agyStats.cache_read_tokens ?? 0)
+            + (piStats.cache_read_tokens ?? 0)
+        let blendedTotal = ant.anthropicStyleTotal
+            + (cdn.input_tokens ?? 0)
+            + (grk.input_tokens ?? 0)
+            + agyTotal
+            + piStats.anthropicStyleTotal
+
+        guard blendedTotal > 0 else { return nil }
+        return Int(round(Double(blendedSave) / Double(blendedTotal) * 100))
+    }
 }
 
 struct CacheProtocolStats: Decodable, Sendable {
@@ -222,6 +254,10 @@ struct CacheProtocolStats: Decodable, Sendable {
     let fresh_input_tokens: Int?
     let cached_tokens: Int?
     let input_tokens: Int?
+
+    var anthropicStyleTotal: Int {
+        (cache_read_tokens ?? 0) + (cache_create_tokens ?? 0) + (fresh_input_tokens ?? 0)
+    }
 
     init(
         cache_read_tokens: Int? = nil,
@@ -374,10 +410,10 @@ struct PartitionConfig: Decodable, Sendable, Identifiable {
     let cooldown_ticks: Int?
     let max_duration_ms: Int?
 
-    /// From duoduo v0.9.1, a partition without an explicit `cooldown_ticks`
+    /// From duoduo v0.9.1, a partition without a positive `cooldown_ticks`
     /// is skipped by the scheduler even when `enabled` is true.
     var isScheduled: Bool {
-        enabled && cooldown_ticks != nil
+        enabled && (cooldown_ticks ?? 0) > 0
     }
 }
 

@@ -171,6 +171,13 @@ extension AppStore {
                         installedVersion: installedVersion
                     )
                 },
+                checkDaemonStatus: {
+                    var status = try await self.daemonService.getStatus()
+                    if let version = try? await self.daemonService.getVersion(), !version.isEmpty {
+                        status.version = version
+                    }
+                    return status
+                },
                 stopChannel: { type in try await self.channelService.stopChannel(type) },
                 syncChannel: { pkg in try await self.channelService.syncChannel(pkg) },
                 startChannel: { type in try await self.channelService.startChannel(type, extraEnv: [:]) },

@@ -59,13 +59,24 @@ enum DuoduoCompat {
     static let minVersionForMainSessionMove = "0.8.7"
 
     /// True when upgrading directly from `installed` to `target` would cross
-    /// the v0.9.1 migration floor (`< 0.8.0` → `>= 0.9.1`), requiring an
-    /// intermediate install and daemon boot on `0.9.0` first.
+    /// the v0.9.1 migration floor (`< 0.8.0` → `>= 0.9.1`, including `0.9.1-*`
+    /// pre-releases), requiring an intermediate install and daemon boot on
+    /// `0.9.0` first.
     static func requiresV090BridgeUpgrade(installed: String?, target: String) -> Bool {
         guard let installed, !installed.isEmpty, !target.isEmpty else { return false }
         let isBelowFloor = !meetsMinimum(installed: installed, minimum: minVersionForDirectV091Upgrade)
-        let targetsPostFloor = meetsMinimum(installed: target, minimum: firstVersionRequiringV080Floor)
+        let targetTriple = parseVersion(target).triple
+        let floorTriple = parseVersion(firstVersionRequiringV080Floor).triple
+        let targetsPostFloor = !targetTriple.lexicographicallyPrecedes(floorTriple)
         return isBelowFloor && targetsPostFloor
+    }
+
+    /// Semver-aware `<` comparison that handles pre-release suffixes properly
+    /// (e.g. `0.8.0-pre.1 < 0.8.0`, unlike `String.compare(..., options: .numeric)`).
+    static func isStrictlyOlder(_ installed: String, than latest: String) -> Bool {
+        guard !installed.isEmpty, !latest.isEmpty, installed != latest else { return false }
+        return meetsMinimum(installed: latest, minimum: installed)
+            && !meetsMinimum(installed: installed, minimum: latest)
     }
 
     /// Returns true if `installed` is at or above `minimum` under a

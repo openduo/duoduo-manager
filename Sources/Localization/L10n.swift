@@ -53,6 +53,7 @@ enum L10n {
         static let eyebrowChannelFlow = String(localized: "status.eyebrow.channelFlow", bundle: bundle)
         static let eyebrowRouteDelivery = String(localized: "status.eyebrow.routeDelivery", bundle: bundle)
         static let eyebrowLatestEvent = String(localized: "status.eyebrow.latestEvent", bundle: bundle)
+        static let headlineChannelSent = String(localized: "status.headline.channelSent", bundle: bundle)
     }
 
     // MARK: - Config
@@ -169,6 +170,10 @@ enum L10n {
         static let configTitle = String(localized: "dashboard.configTitle", bundle: bundle)
         static let live = String(localized: "dashboard.live", bundle: bundle)
         static let subconsciousTitle = String(localized: "dashboard.subconsciousTitle", bundle: bundle)
+        static let subconsciousNoCooldown = String(localized: "dashboard.subconsciousNoCooldown", bundle: bundle)
+        static func subconsciousActive(_ ratio: String) -> String {
+            String(localized: "dashboard.subconsciousActive \(ratio)", bundle: bundle)
+        }
         static let copyEventId = String(localized: "dashboard.copyEventId", bundle: bundle)
         static let copyRawJson = String(localized: "dashboard.copyRawJson", bundle: bundle)
         static let expandJson = String(localized: "dashboard.expandJson", bundle: bundle)

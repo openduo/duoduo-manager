@@ -178,12 +178,16 @@ final class DashboardModelsTests: XCTestCase {
         let missingCooldown = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
         { "name": "legacy-part", "enabled": true, "max_duration_ms": 60000 }
         """#.utf8))
+        let zeroCooldown = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
+        { "name": "zero-part", "enabled": true, "cooldown_ticks": 0, "max_duration_ms": 60000 }
+        """#.utf8))
         let disabled = try JSONDecoder().decode(PartitionConfig.self, from: Data(#"""
         { "name": "disabled-part", "enabled": false, "cooldown_ticks": 4, "max_duration_ms": 60000 }
         """#.utf8))
 
         XCTAssertTrue(scheduled.isScheduled)
         XCTAssertFalse(missingCooldown.isScheduled)
+        XCTAssertFalse(zeroCooldown.isScheduled)
         XCTAssertFalse(disabled.isScheduled)
     }
 
@@ -200,8 +204,12 @@ final class DashboardModelsTests: XCTestCase {
         """#.utf8))
 
         XCTAssertEqual(entry.runtime, "agy")
-        XCTAssertEqual(entry.main, "held")
+        XCTAssertEqual(entry.main, .held)
         XCTAssertEqual(entry.main_since, "2026-12-01T00:00:00Z")
+        XCTAssertEqual(SharedPresentationFormatting.mainSessionBadge(entry.main), "[main]")
+        XCTAssertEqual(SharedPresentationFormatting.mainSessionBadge(.candidate), "[main?]")
+        XCTAssertNotNil(SharedPresentationFormatting.mainSessionSinceCaption(role: entry.main, since: entry.main_since))
+        XCTAssertNil(SharedPresentationFormatting.mainSessionSinceCaption(role: .candidate, since: entry.main_since))
     }
 
     func testChannelSentPayloadSummarizesTextOrAttachments() throws {

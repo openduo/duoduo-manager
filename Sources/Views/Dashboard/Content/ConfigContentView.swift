@@ -132,7 +132,7 @@ struct ConfigContentView: View {
         return sectionCard(
             icon: "brain",
             label: L10n.Dashboard.subconsciousTitle,
-            badge: "\(scheduled)/\(partitions.count) active"
+            badge: L10n.Dashboard.subconsciousActive("\(scheduled)/\(partitions.count)")
         ) {
             VStack(spacing: 4) {
                 ForEach(partitions) { p in
@@ -195,11 +195,14 @@ struct ConfigContentView: View {
 
     private func partitionRow(_ p: PartitionConfig) -> some View {
         let timeout = SharedPresentationFormatting.formatDuration(Double(p.max_duration_ms ?? 0))
-        let unscheduledWithoutCooldown = p.enabled && p.cooldown_ticks == nil
-        let dotTint: Color = unscheduledWithoutCooldown ? OpenDuo.attention : OpenDuo.ok
+        let unscheduledWithoutCooldown = p.enabled && !p.isScheduled
 
         return HStack(spacing: 0) {
-            ODSignalDot(tint: dotTint, isLive: p.isScheduled, diameter: 5)
+            if unscheduledWithoutCooldown {
+                ODStateTick(tint: OpenDuo.attention, size: 5)
+            } else {
+                ODSignalDot(tint: OpenDuo.ok, isLive: p.isScheduled, diameter: 5)
+            }
 
             Text(p.name)
                 .font(.odMono(10))
@@ -208,13 +211,13 @@ struct ConfigContentView: View {
 
             Spacer()
 
-            if let cooldown = p.cooldown_ticks, cooldown > 0 {
+            if p.isScheduled, let cooldown = p.cooldown_ticks {
                 Text("cd:\(cooldown)t")
                     .font(.odMono(9))
                     .foregroundStyle(OpenDuo.textMuted)
                     .padding(.trailing, 8)
             } else if unscheduledWithoutCooldown {
-                Text("no cooldown")
+                Text(L10n.Dashboard.subconsciousNoCooldown)
                     .font(.odMono(9))
                     .foregroundStyle(OpenDuo.attention)
                     .padding(.trailing, 8)

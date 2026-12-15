@@ -95,6 +95,7 @@ struct FakeUpgradeService: UpgradeServicing {
         channels: [ChannelInfo],
         latestVersions: [String: String],
         restartDaemon: (String?) async throws -> String,
+        checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
         syncChannel: (String) async throws -> String,
         startChannel: (String) async throws -> String,

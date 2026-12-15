@@ -296,13 +296,16 @@ final class UpgradeServiceTests: XCTestCase {
         ])
         let restarts = RestartRecorder()
         let progress = ProgressRecorder()
-        let service = UpgradeService(runCommand: recorder.runner)
+        let service = UpgradeService(healthPollInterval: .zero, maxHealthPollAttempts: 3, runCommand: recorder.runner)
 
         let output = try await service.upgradeAll(
             daemonInstalledVersion: "0.6.0",
             channels: [],
             latestVersions: ["daemon": "0.9.1"],
             restartDaemon: restarts.handler,
+            checkDaemonStatus: {
+                DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: yes\npid_alive: yes")
+            },
             stopChannel: { _ in "" },
             syncChannel: { _ in "" },
             startChannel: { _ in "" },
@@ -328,30 +331,99 @@ final class UpgradeServiceTests: XCTestCase {
         ])
     }
 
-    func testPreV080UpgradeAbortsBeforeV091WhenV090BootFails() async {
+    func testPreV080CliBridgePollsBootingDaemonWithoutSecondKickstart() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.0 (kickstarted)\n"),
+            .success("cli upgraded to 0.9.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let statuses = StatusSequence([
+            // Poll 1: 0.9.0 process is alive and running boot migrations, /healthz not ready yet
+            DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: no\npid_alive: yes"),
+            // Poll 2: migrations finished, /healthz is healthy
+            DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: yes\npid_alive: yes")
+        ])
+        let service = UpgradeService(healthPollInterval: .zero, maxHealthPollAttempts: 3, runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.6.0",
+            channels: [],
+            latestVersions: ["daemon": "0.9.1"],
+            restartDaemon: restarts.handler,
+            checkDaemonStatus: statuses.next,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" },
+            onProgress: { _, _ in }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.6.0 → 0.9.1"))
+        // Must NOT fire `daemon restart` on top of `duoduo upgrade 0.9.0`'s kickstart.
+        XCTAssertEqual(restarts.calls, [])
+        XCTAssertEqual(statuses.callCount, 2)
+    }
+
+    func testPreV080CliBridgeStartsStoppedDaemonOnceAndWaitsForHealth() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.0 (daemon was stopped)\n"),
+            .success("cli upgraded to 0.9.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let statuses = StatusSequence([
+            DaemonStatus(isRunning: false, version: "0.9.0", output: "healthy: no\npid_alive: no"),
+            DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: yes\npid_alive: yes")
+        ])
+        let service = UpgradeService(healthPollInterval: .zero, maxHealthPollAttempts: 3, runCommand: recorder.runner)
+
+        _ = try await service.upgradeAll(
+            daemonInstalledVersion: "0.7.1",
+            channels: [],
+            latestVersions: ["daemon": "0.9.1"],
+            restartDaemon: restarts.handler,
+            checkDaemonStatus: statuses.next,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" },
+            onProgress: { _, _ in }
+        )
+
+        XCTAssertEqual(restarts.calls, ["0.9.0"])
+    }
+
+    func testPreV080UpgradeAbortsBeforeV091AndRestartsStoppedChannelsWhenV090NeverBecomesHealthy() async {
         let recorder = CommandRecorder(results: [
             .success("cli upgraded to 0.9.0\n")
         ])
-        let service = UpgradeService(runCommand: recorder.runner)
+        let service = UpgradeService(healthPollInterval: .zero, maxHealthPollAttempts: 2, runCommand: recorder.runner)
+        let channelStarts = CallRecorder()
+        let channel = ChannelInfo(type: "feishu", version: "0.8.0", isRunning: true, pid: "99")
 
         do {
             _ = try await service.upgradeAll(
                 daemonInstalledVersion: "0.7.1",
-                channels: [],
-                latestVersions: ["daemon": "0.9.1"],
-                restartDaemon: { _ in
-                    throw ShellError.executionFailed("boot migration failed", exitCode: 1)
+                channels: [channel],
+                latestVersions: ["daemon": "0.9.1", "feishu": "0.9.1"],
+                restartDaemon: { _ in "restarted\n" },
+                checkDaemonStatus: {
+                    DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: no\npid_alive: yes")
                 },
-                stopChannel: { _ in "" },
+                stopChannel: { _ in "stopped" },
                 syncChannel: { _ in "" },
-                startChannel: { _ in "" },
-                refreshSkills: { "" }
+                startChannel: { _ in
+                    channelStarts.record()
+                    return "recovered"
+                },
+                refreshSkills: { "" },
+                onProgress: { _, _ in }
             )
             XCTFail("expected throw before installing 0.9.1")
         } catch let error as UpgradeStepError {
             XCTAssertEqual(error.step, L10n.Upgrade.restartingDaemon)
-            XCTAssertEqual(error.reason, "boot migration failed")
+            XCTAssertEqual(error.reason, L10n.Onboard.errDaemonNotHealthy)
             XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade", "0.9.0"]])
+            XCTAssertEqual(channelStarts.count, 1)
         } catch {
             XCTFail("unexpected error: \(error)")
         }
@@ -498,6 +570,26 @@ private final class CallRecorder: @unchecked Sendable {
     func record() {
         lock.withLock {
             recordedCount += 1
+        }
+    }
+}
+
+private final class StatusSequence: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [DaemonStatus]
+    private(set) var callCount = 0
+
+    init(_ items: [DaemonStatus]) {
+        self.items = items
+    }
+
+    func next() -> DaemonStatus {
+        lock.withLock {
+            callCount += 1
+            if items.count > 1 {
+                return items.removeFirst()
+            }
+            return items.first ?? .empty
         }
     }
 }
