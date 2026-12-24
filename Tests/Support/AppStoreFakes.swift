@@ -9,6 +9,7 @@ struct FakeDaemonService: DaemonServicing {
     var stopResult = ""
     var restartResult = ""
     var newTokenResult = ""
+    var usageQuotaResult = ""
 
     func getStatus() async throws -> DaemonStatus { status }
     func getVersion() async throws -> String { version }
@@ -20,6 +21,7 @@ struct FakeDaemonService: DaemonServicing {
         installedVersion: String?
     ) async throws -> String { restartResult }
     func newDaemonToken(force: Bool) async throws -> String { newTokenResult }
+    func usageQuota() async throws -> String { usageQuotaResult }
 }
 
 struct FakeChannelService: ChannelServicing {
@@ -40,7 +42,7 @@ struct FakeChannelService: ChannelServicing {
 
     func startChannel(_ channelType: String, extraEnv: [String: String]) async throws -> String { startResult }
     func stopChannel(_ channelType: String) async throws -> String { stopResult }
-    func upgradeChannel(_ channelType: String) async throws -> String { upgradeResult }
+    func upgradeChannel(_ channelType: String, supportsNativeKernel: Bool) async throws -> String { upgradeResult }
     func installChannel(_ packageName: String) async throws -> String { installResult }
     func syncChannel(_ packageName: String) async throws -> String { syncResult }
 }
@@ -94,6 +96,7 @@ struct FakeUpgradeService: UpgradeServicing {
         daemonInstalledVersion: String,
         channels: [ChannelInfo],
         latestVersions: [String: String],
+        supportsNativeKernel: Bool,
         restartDaemon: (String?) async throws -> String,
         checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
@@ -120,7 +123,13 @@ struct FakeRuntimeEnvironment: RuntimeEnvironmentProviding {
     var isDuoduoInstalled = true
     var hasBundledNode = true
     var hasSystemNode = true
+    var supportsNativeKernel = true
+    var detectedSupportsNativeKernel: Bool? = nil
     var installResult = ""
+
+    func detectNativeKernelSupport() async -> Bool {
+        detectedSupportsNativeKernel ?? supportsNativeKernel
+    }
 
     func installDuoduo() async throws -> String { installResult }
 }

@@ -541,6 +541,116 @@ final class AppStoreTests: XCTestCase {
         XCTAssertEqual(store.updates.latestVersions["feishu"], "0.2.0")
     }
 
+    func testCheckForUpdatesCapsDaemonAndFeishuWhenNativeKernelUnsupported() async {
+        let runtime = RuntimeStore(
+            channels: [
+                ChannelInfo(type: "feishu", version: "0.9.0", isRunning: true),
+                ChannelInfo(type: "acp", version: "0.8.5", isRunning: false)
+            ],
+            daemonConfig: DaemonConfig(),
+            feishuConfig: FeishuConfig()
+        )
+        let dependencies = TestFactory.dependencies(
+            latestVersions: [
+                "@openduo/duoduo": "0.10.0",
+                "@openduo/channel-feishu": "0.10.0",
+                "@openduo/channel-acp": "0.10.0"
+            ],
+            runtimeEnvironment: FakeRuntimeEnvironment(
+                supportsNativeKernel: true,
+                detectedSupportsNativeKernel: false
+            )
+        )
+        let store = AppStore(runtime: runtime, dashboard: DashboardStore(), updates: UpdateStore(), command: CommandStore(), dependencies: dependencies)
+
+        await store.checkForUpdates()
+
+        XCTAssertEqual(store.updates.latestVersions["daemon"], "0.9.1")
+        XCTAssertEqual(store.updates.latestVersions["feishu"], "0.9.1")
+        XCTAssertEqual(store.updates.latestVersions["acp"], "0.10.0")
+    }
+
+    func testFetchUsageQuotaDelegatesToDaemonService() async throws {
+        let daemon = FakeDaemonService(
+            daemonURL: "http://127.0.0.1:20233",
+            usageQuotaResult: "Claude 5h: 12%\n"
+        )
+        let store = makeStore(daemonService: daemon)
+        let output = try await store.fetchUsageQuota()
+        XCTAssertEqual(output, "Claude 5h: 12%\n")
+    }
+
+    func testUpgradeChannelCapsPackageSpecWhenNativeKernelUnsupported() async {
+        let channels = RecordingChannelService(daemonURL: "http://127.0.0.1:20233")
+        let dependencies = AppStoreDependencies(
+            versionService: FakeVersionService(),
+            upgradeService: FakeUpgradeService(),
+            runtimeEnvironment: FakeRuntimeEnvironment(
+                supportsNativeKernel: true,
+                detectedSupportsNativeKernel: false
+            ),
+            makeDaemonService: { FakeDaemonService(daemonURL: $0) },
+            makeChannelService: { _ in channels },
+            makeDashboardRPCService: {
+                FakeDashboardRPCService(
+                    baseURL: $0,
+                    systemStatusResponse: SystemStatus(sessions: [], health: HealthInfo(gateway: "ok", meta_session: "ok"), subconscious: nil, cadence: nil),
+                    usageTotalsResponse: UsageTotalsResponse(totals: UsageTotals(total_cost_usd: 0, total_input_tokens: 0, total_output_tokens: 0, total_cache_read_tokens: 0, total_tool_calls: 0, cache: nil)),
+                    jobListResponse: JobListResponse(jobs: []),
+                    spineTailResponse: SpineTailResponse(events: []),
+                    systemConfigResponse: SystemConfig(network: nil, sessions: nil, cadence: nil, transfer: nil, logging: nil, sdk: nil, paths: nil, subconscious: nil)
+                )
+            },
+            makeSessionService: { FakeSessionService(daemonURL: $0) },
+            makeSkillService: { FakeSkillService() }
+        )
+        let store = AppStore(
+            runtime: RuntimeStore(daemonConfig: DaemonConfig(), feishuConfig: FeishuConfig()),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: dependencies
+        )
+
+        store.upgradeChannel("feishu")
+        await fulfillment(of: [loadingFinishedExpectation(for: store)], timeout: 2)
+
+        XCTAssertEqual(channels.upgradeCalls.map(\.type), ["feishu"])
+        XCTAssertEqual(channels.upgradeCalls.map(\.supportsNativeKernel), [false])
+    }
+
+    func testEffectiveDaemonURLUsesLoopbackOnNativeKernel() {
+        var config = DaemonConfig()
+        config.daemonHost = "10.0.0.5"
+        config.port = "20233"
+
+        let legacyStore = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.9.1", pid: "1", output: "", lastUpdated: .now),
+                daemonConfig: config,
+                feishuConfig: FeishuConfig()
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies()
+        )
+        XCTAssertEqual(legacyStore.effectiveDaemonURL, "http://10.0.0.5:20233")
+
+        let nativeStore = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.10.0", pid: "1", output: "", lastUpdated: .now),
+                daemonConfig: config,
+                feishuConfig: FeishuConfig()
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies()
+        )
+        XCTAssertEqual(nativeStore.effectiveDaemonURL, "http://127.0.0.1:20233")
+    }
+
     func testReconfigureConnectionsReplacesServicesAndClearsDashboardEventState() {
         let runtime = RuntimeStore(
             daemonConfig: DaemonConfig(workDir: "", daemonHost: "127.0.0.1", port: "20233", logLevel: "info", permissionMode: "default"),
@@ -618,6 +728,7 @@ private final class MutableRuntimeEnvironment: RuntimeEnvironmentProviding, @unc
     var isDuoduoInstalled: Bool
     let hasBundledNode: Bool
     let hasSystemNode: Bool
+    let supportsNativeKernel: Bool
     let installResult: String
     private(set) var installCallCount = 0
 
@@ -625,13 +736,17 @@ private final class MutableRuntimeEnvironment: RuntimeEnvironmentProviding, @unc
         isDuoduoInstalled: Bool,
         hasBundledNode: Bool,
         hasSystemNode: Bool,
+        supportsNativeKernel: Bool = true,
         installResult: String = ""
     ) {
         self.isDuoduoInstalled = isDuoduoInstalled
         self.hasBundledNode = hasBundledNode
         self.hasSystemNode = hasSystemNode
+        self.supportsNativeKernel = supportsNativeKernel
         self.installResult = installResult
     }
+
+    func detectNativeKernelSupport() async -> Bool { supportsNativeKernel }
 
     func installDuoduo() async throws -> String {
         installCallCount += 1
@@ -646,6 +761,7 @@ private final class RecordingChannelService: ChannelServicing, @unchecked Sendab
     var stopResult = ""
     private(set) var startCalls: [(type: String, env: [String: String])] = []
     private(set) var stopCalls: [String] = []
+    private(set) var upgradeCalls: [(type: String, supportsNativeKernel: Bool)] = []
 
     init(daemonURL: String) {
         self.daemonURL = daemonURL
@@ -665,7 +781,10 @@ private final class RecordingChannelService: ChannelServicing, @unchecked Sendab
         return stopResult
     }
 
-    func upgradeChannel(_ channelType: String) async throws -> String { "" }
+    func upgradeChannel(_ channelType: String, supportsNativeKernel: Bool) async throws -> String {
+        upgradeCalls.append((channelType, supportsNativeKernel))
+        return ""
+    }
     func installChannel(_ packageName: String) async throws -> String { "" }
     func syncChannel(_ packageName: String) async throws -> String { "" }
 }
@@ -701,6 +820,7 @@ private final class RecordingUpgradeService: UpgradeServicing, @unchecked Sendab
         daemonInstalledVersion: String,
         channels: [ChannelInfo],
         latestVersions: [String : String],
+        supportsNativeKernel: Bool,
         restartDaemon: (String?) async throws -> String,
         checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
@@ -738,4 +858,5 @@ private final class RecordingDaemonService: DaemonServicing, @unchecked Sendable
         newTokenCalls.append(force)
         return newTokenResult
     }
+    func usageQuota() async throws -> String { "" }
 }

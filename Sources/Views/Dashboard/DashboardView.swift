@@ -89,7 +89,7 @@ struct DashboardView: View {
             }
 
             // Bottom: daemon URL
-            Text(store.runtime.daemonConfig.daemonURL)
+            Text(store.effectiveDaemonURL)
                 .font(.odMono(9))
                 .foregroundStyle(OpenDuo.textMuted)
                 .lineLimit(1)

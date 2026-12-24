@@ -433,13 +433,12 @@ enum ConfigMeta {
     ]
 
     private static let envNames: [String: String] = [
-        "port": "ALADUO_PORT", "daemon_host": "ALADUO_DAEMON_HOST",
+        "port": "ALADUO_PORT",
         "max_concurrent_channel": "ALADUO_SESSION_MAX_CONCURRENT_CHANNEL", "max_concurrent_job": "ALADUO_SESSION_MAX_CONCURRENT_JOB",
         "idle_ms": "ALADUO_SESSION_IDLE_MS",
         "interval_ms": "ALADUO_CADENCE_INTERVAL_MS", "meta_max_quiet_ticks": "ALADUO_META_MAX_QUIET_TICKS",
         "notify_unconsumed_hours": "ALADUO_NOTIFY_UNCONSUMED_HOURS",
-        "log_level": "ALADUO_LOG_LEVEL", "sdk_debug": "ALADUO_SDK_DEBUG", "log_session_lifecycle": "ALADUO_LOG_SESSION_LIFECYCLE",
-        "log_runner_tool_events": "ALADUO_LOG_RUNNER_TOOL_EVENTS", "log_runner_thought_chunks": "ALADUO_LOG_RUNNER_THOUGHT_CHUNKS",
+        "log_level": "ALADUO_LOG_LEVEL",
         "telemetry_enabled": "ALADUO_TELEMETRY_ENABLED",
         "permission_mode": "ALADUO_PERMISSION_MODE",
         "work_dir": "ALADUO_WORK_DIR", "kernel_dir": "ALADUO_KERNEL_DIR",

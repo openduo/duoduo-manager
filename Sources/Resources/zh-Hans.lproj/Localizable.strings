@@ -7,6 +7,14 @@
 "status.updateAll" = "全部更新";
 "status.updatingAll" = "更新中...";
 "status.actions" = "操作";
+"status.openConsole" = "打开控制台";
+"status.usageQuota" = "用量配额";
+"status.quotaTitle" = "用量配额";
+"status.quotaLoading" = "正在读取配额...";
+"status.quotaEmpty" = "暂无配额数据。";
+"status.quotaCopy" = "复制";
+"status.quotaRefresh" = "刷新";
+"status.quotaClose" = "关闭";
 "status.install" = "安装";
 "status.clear" = "清除";
 "status.quit" = "退出";
@@ -62,6 +70,10 @@
 "daemonConfig.daemonTokenGenerated" = "令牌已生成（见下方）。请立即保存——它不会再次显示。";
 "daemonConfig.remoteHostWarning" = "非 loopback 的主机地址现在会选择可选的远程监听器，它只有在配齐令牌和不同的远程端口时才会启动。缺少任一项 daemon 将拒绝启动。";
 "daemonConfig.remoteRequiresRestart" = "主机、远程端口或令牌的改动需要重启 daemon 后生效。";
+"daemonConfig.localSocketHint" = "本地 socket";
+"daemonConfig.localSocketOnly" = "仅限本地 Unix Socket（v0.10.0+ 已移除远程管理监听）。";
+"daemonConfig.remoteDeprecatedWarning" = "v0.10.0+ 已忽略 ALADUO_DAEMON_HOST 与 ALADUO_REMOTE_PORT（原生内核仅监听本地）。";
+"daemonConfig.clearDeprecatedRemote" = "清除";
 
 /* Feishu Config */
 "feishuConfig.title" = "飞书配置";
@@ -105,6 +117,8 @@
 "dashboard.alias" = "别名";
 "dashboard.notify" = "通知";
 "dashboard.archive" = "归档";
+"dashboard.archiveMainDisabled" = "v0.10.0+ 不允许归档 main 会话（请改用 /clear）。";
+"dashboard.archiveKeepsChatSettings" = "v0.10.0+ 归档后会保留会话设置与渠道绑定。";
 "dashboard.archiveSessionTitle" = "归档会话？";
 "dashboard.sessionAliasTitle" = "会话别名";
 "dashboard.displayNamePlaceholder" = "显示名称";

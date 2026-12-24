@@ -34,11 +34,15 @@ struct ChannelService: Sendable {
         try await runDuoduo(["channel", channelType, "stop"])
     }
 
-    func upgradeChannel(_ channelType: String) async throws -> String {
+    func upgradeChannel(_ channelType: String, supportsNativeKernel: Bool = NodeRuntime.supportsNativeKernelHost) async throws -> String {
         let packageName =
             ChannelRegistry.entry(for: channelType, feishuConfig: FeishuConfig())?.packageName
             ?? "@openduo/channel-\(channelType)"
-        var output = try await runDuoduo(["channel", "install", packageName])
+        let packageSpec = DuoduoCompat.effectiveInstallPackageSpec(
+            packageName,
+            supportsNativeKernel: supportsNativeKernel
+        )
+        var output = try await runDuoduo(["channel", "install", packageSpec])
         output += try await runDuoduo(["channel", channelType, "stop"])
         output += try await runDuoduo(["channel", channelType, "start"], environment: [:])
         return output

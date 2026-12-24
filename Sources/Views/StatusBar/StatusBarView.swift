@@ -14,6 +14,10 @@ struct StatusBarView: View {
     @State var feishuDraft: FeishuConfig
     @State var daemonNotice: InlineConfigNotice?
     @State var feishuNotice: InlineConfigNotice?
+    @State var isShowingQuotaSheet = false
+    @State var isLoadingQuota = false
+    @State var quotaText = ""
+    @State var quotaError: String?
     let panelWidth: CGFloat = 520
     let panelHeight: CGFloat = 680
     let panelInset: CGFloat = 12
@@ -77,6 +81,9 @@ struct StatusBarView: View {
         .frame(width: panelWidth, height: panelHeight)
         .background(OpenDuo.page)
         .odChrome()
+        .sheet(isPresented: $isShowingQuotaSheet) {
+            usageQuotaSheet
+        }
     }
 
     private var overviewRow: some View {
@@ -134,8 +141,13 @@ struct StatusBarView: View {
             if !store.command.isLoading {
                 StatusOperationsMenu(
                     title: statusBarPresentation.operations.title,
+                    showConsoleAndQuota: statusBarPresentation.operations.showConsoleAndQuota,
+                    openConsoleTitle: statusBarPresentation.operations.openConsoleTitle,
+                    usageQuotaTitle: statusBarPresentation.operations.usageQuotaTitle,
                     installSkillsTitle: statusBarPresentation.operations.installSkillsTitle,
                     isDisabled: statusBarPresentation.operations.isDisabled,
+                    onOpenConsole: { openConsole() },
+                    onShowUsageQuota: { loadUsageQuota() },
                     onInstallSkills: { store.installSkills() }
                 )
             }
@@ -335,6 +347,23 @@ struct StatusBarView: View {
             mode: .inline,
             onSave: saveFeishuDraft,
             onCancel: { cancelConfig(.feishu) }
+        )
+    }
+
+    private var usageQuotaSheet: some View {
+        let presentation = statusBarMapper.quotaPresentation(
+            isLoading: isLoadingQuota,
+            quotaText: quotaText,
+            quotaError: quotaError
+        )
+        return StatusUsageQuotaSheet(
+            presentation: presentation,
+            onCopy: {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(presentation.copyText, forType: .string)
+            },
+            onRefresh: { refreshUsageQuota() },
+            onClose: { isShowingQuotaSheet = false }
         )
     }
 }

@@ -95,15 +95,15 @@ jobs:
             ## Build Variants
 
             - `*-arm64-with-nodejs.dmg`: Apple Silicon (M1/M2/M3/M4), bundled Node.js, ready to use.
-            - `*-x86_64-with-nodejs.dmg`: Intel Macs, bundled Node.js, ready to use.
             - `*-universal-lite.dmg`: Universal binary without bundled Node.js, requires system Node.js 22+.
 
             ## Notes
 
             - All builds are signed with Apple Developer ID and notarized.
             - Auto-update is supported via Sparkle for all variants.
-            - Prefer `with-nodejs` builds for zero-setup usage.
-            - Choose `universal-lite` only if you explicitly want to use your system Node.js.
+            - `duoduo v0.10.0+` requires Apple Silicon and still needs Node.js 22+ for the CLI and channel plugins.
+            - Intel Macs are no longer published as `x86_64-with-nodejs`; `universal-lite` caps duoduo and Feishu channel installs/upgrades at `v0.9.1`.
+            - Prefer `arm64-with-nodejs` for zero-setup usage on Apple Silicon.
 
       - name: Create GitHub Release (cc-reader sync)
         if: github.event_name == 'repository_dispatch'
@@ -118,15 +118,15 @@ jobs:
             ## Build Variants
 
             - `*-arm64-with-nodejs.dmg`: Apple Silicon (M1/M2/M3/M4), bundled Node.js, ready to use.
-            - `*-x86_64-with-nodejs.dmg`: Intel Macs, bundled Node.js, ready to use.
             - `*-universal-lite.dmg`: Universal binary without bundled Node.js, requires system Node.js 22+.
 
             ## Notes
 
             - All builds are signed with Apple Developer ID and notarized.
             - This is an automated sync build triggered by a `cc-reader` release.
-            - Prefer `with-nodejs` builds for zero-setup usage.
-            - Choose `universal-lite` only if you explicitly want to use your system Node.js.
+            - `duoduo v0.10.0+` requires Apple Silicon and still needs Node.js 22+ for the CLI and channel plugins.
+            - Intel Macs are capped at duoduo `v0.9.1` via `universal-lite`.
+            - Prefer `arm64-with-nodejs` for zero-setup usage on Apple Silicon.
 
       - name: Generate and deploy Sparkle appcast
         if: startsWith(github.ref, 'refs/tags/')
@@ -143,11 +143,9 @@ jobs:
           BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
 
           ARM64_URL="${BASE_URL}/DuoduoManager-${VERSION}-arm64-with-nodejs.dmg"
-          X64_URL="${BASE_URL}/DuoduoManager-${VERSION}-x86_64-with-nodejs.dmg"
           LITE_URL="${BASE_URL}/DuoduoManager-${VERSION}-universal-lite.dmg"
 
           ARM64_SIZE=$(stat -f%z "dist/DuoduoManager-${VERSION}-arm64-with-nodejs.dmg")
-          X64_SIZE=$(stat -f%z "dist/DuoduoManager-${VERSION}-x86_64-with-nodejs.dmg")
           LITE_SIZE=$(stat -f%z "dist/DuoduoManager-${VERSION}-universal-lite.dmg")
 
           # Download Sparkle binary distribution (contains bin/sign_update)
@@ -166,16 +164,13 @@ jobs:
           # Sign each DMG by piping private key via stdin (-p prints only the signature)
           echo "Signing arm64 DMG..."
           ARM64_SIG=$(echo "$SPARKLE_PRIVATE_ED_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "dist/DuoduoManager-${VERSION}-arm64-with-nodejs.dmg" 2>&1)
-          echo "Signing x86_64 DMG..."
-          X64_SIG=$(echo "$SPARKLE_PRIVATE_ED_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "dist/DuoduoManager-${VERSION}-x86_64-with-nodejs.dmg" 2>&1)
           echo "Signing universal-lite DMG..."
           LITE_SIG=$(echo "$SPARKLE_PRIVATE_ED_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "dist/DuoduoManager-${VERSION}-universal-lite.dmg" 2>&1)
 
           echo "ARM64 sig: ${ARM64_SIG}"
-          echo "X64 sig: ${X64_SIG}"
           echo "LITE sig: ${LITE_SIG}"
 
-          if [ -z "$ARM64_SIG" ] || [ -z "$X64_SIG" ] || [ -z "$LITE_SIG" ]; then
+          if [ -z "$ARM64_SIG" ] || [ -z "$LITE_SIG" ]; then
             echo "::warning::Failed to sign one or more DMGs, skipping appcast"
             exit 0
           fi
@@ -201,20 +196,6 @@ jobs:
                   sparkle:shortVersionString="${VERSION}"
                   sparkle:edSignature="${ARM64_SIG}"
                   length="${ARM64_SIZE}"
-                  type="application/octet-stream"
-                />
-                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-              </item>
-              <item>
-                <title>DuoduoManager ${VERSION}</title>
-                <pubDate>${PUB_DATE}</pubDate>
-                <sparkle:channel>x86_64-with-nodejs</sparkle:channel>
-                <enclosure
-                  url="${X64_URL}"
-                  sparkle:version="${VERSION}"
-                  sparkle:shortVersionString="${VERSION}"
-                  sparkle:edSignature="${X64_SIG}"
-                  length="${X64_SIZE}"
                   type="application/octet-stream"
                 />
                 <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>

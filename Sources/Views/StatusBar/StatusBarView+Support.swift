@@ -118,7 +118,11 @@ extension StatusBarView {
         openReader?()
     }
 
-    func openTerminal() {
+    func openConsole() {
+        openTerminal(command: "duoduo console")
+    }
+
+    func openTerminal(command: String? = nil) {
         var terminalApp = PreferredTerminalApp(rawValue: preferredTerminalAppRaw) ?? .appleTerminal
         if !terminalApp.isInstalled {
             let fallback = PreferredTerminalApp.allCases.first(where: { $0.isInstalled }) ?? .appleTerminal
@@ -127,7 +131,7 @@ extension StatusBarView {
             preferredTerminalAppRaw = fallback.rawValue
         }
         do {
-            try launchTerminal(app: terminalApp)
+            try launchTerminal(app: terminalApp, command: command)
             store.command.errorMessage = nil
             writeTerminalLog("<<< openTerminal success")
         } catch {
@@ -137,28 +141,38 @@ extension StatusBarView {
         }
     }
 
-    private func launchTerminal(app: PreferredTerminalApp) throws {
+    private func launchTerminal(app: PreferredTerminalApp, command: String? = nil) throws {
         let workDir = resolvedTerminalWorkingDirectory()
         let exports = bundledRuntimeExportCommands()
-        writeTerminalLog("launchTerminal: app=\(app.title) workDir=\(workDir) hasBundledNode=\(NodeRuntime.hasBundledNode)")
+        writeTerminalLog("launchTerminal: app=\(app.title) workDir=\(workDir) hasBundledNode=\(NodeRuntime.hasBundledNode) hasCommand=\(command != nil)")
 
         let targetPath: String
-        if exports.isEmpty {
+        if exports.isEmpty && command == nil {
             targetPath = workDir
         } else {
-            targetPath = makeTerminalInitScript(workDir: workDir, exports: exports)
+            targetPath = makeTerminalInitScript(workDir: workDir, exports: exports, command: command)
         }
 
         try runProcess(executable: "/usr/bin/open", arguments: ["-a", app.openAppName, targetPath])
     }
 
-    private func makeTerminalInitScript(workDir: String, exports: [String]) -> String {
+    private func makeTerminalInitScript(workDir: String, exports: [String], command: String? = nil) -> String {
         let path = "\(NSTemporaryDirectory())duoduo-terminal-init-\(UUID().uuidString).command"
-        let lines = ["#!/bin/zsh"] + exports + [
+        let shebang = command == nil ? "#!/bin/zsh" : "#!/bin/zsh -l"
+        var lines = [shebang]
+        if command != nil && exports.isEmpty {
+            // In universal-lite (system Node) mode, load .zshrc so version
+            // managers (nvm/volta/fnm) put `duoduo` and `node` on PATH.
+            lines.append("[[ -f \"$HOME/.zshrc\" ]] && source \"$HOME/.zshrc\" 2>/dev/null || true")
+        }
+        lines += exports + [
             "cd '\(workDir.escapingSingleQuotes)'",
             "clear",
-            "exec \"$SHELL\"",
         ]
+        if let command, !command.isEmpty {
+            lines.append(command)
+        }
+        lines.append("exec \"$SHELL\"")
         let script = lines.joined(separator: "\n")
         try? script.write(toFile: path, atomically: true, encoding: .utf8)
         _ = try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
@@ -246,6 +260,26 @@ extension StatusBarView {
         feishuDraft.save()
         store.updateFeishuConfig(feishuDraft)
         feishuNotice = nil
+    }
+
+    func loadUsageQuota() {
+        isShowingQuotaSheet = true
+        refreshUsageQuota()
+    }
+
+    func refreshUsageQuota() {
+        guard !isLoadingQuota else { return }
+        isLoadingQuota = true
+        quotaError = nil
+        Task {
+            do {
+                let output = try await store.fetchUsageQuota()
+                quotaText = output.trimmingCharacters(in: .whitespacesAndNewlines)
+            } catch {
+                quotaError = error.localizedDescription
+            }
+            isLoadingQuota = false
+        }
     }
 }
 

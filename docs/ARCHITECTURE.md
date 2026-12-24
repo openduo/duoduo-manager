@@ -269,15 +269,14 @@ The project previously had a flatter `Views/` layout and generic directories lik
 
 `build_app.sh` drives release artifacts:
 
-1. Detect latest Node.js 24 LTS patch and cache arm64/x64 tarballs in `.node-cache`
-2. Build separate Swift binaries for `arm64` and `x86_64`
+1. Detect latest Node.js 24 LTS patch and cache the arm64 tarball in `.node-cache`
+2. Build separate Swift binaries for `arm64` and `x86_64` (x86_64 is used for `lipo` into `universal-lite`)
 3. Assemble a standard `.app` bundle from `Config/Info.plist` and bundled resources
 4. Copy localized `.lproj` resources into app bundle
-5. Extract matching-arch Node runtime into `Contents/Resources/node` (tar-based to preserve symlinks)
+5. Extract arm64 Node runtime into `arm64-with-nodejs`'s `Contents/Resources/node` (tar-based to preserve symlinks)
 6. Optional signing/notarization (if `.secret.env` exists)
 7. Generate per-variant DMGs:
    - `DuoduoManager-{version}-arm64-with-nodejs.dmg`
-   - `DuoduoManager-{version}-x86_64-with-nodejs.dmg`
    - `DuoduoManager-{version}-universal-lite.dmg`
 
 For repository releases, the normal workflow is:

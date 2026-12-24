@@ -8,6 +8,10 @@ struct SessionsContentView: View {
     @State private var notifyMessage = ""
     @State private var archiveTarget: SessionRegistryEntry?
 
+    private var isNativeKernel: Bool {
+        DuoduoCompat.isNativeKernel(store.runtime.status.version)
+    }
+
     private var activeByKey: [String: SessionInfo] {
         Dictionary(store.dashboard.sessions.map { ($0.session_key, $0) }, uniquingKeysWith: { _, latest in latest })
     }
@@ -126,7 +130,11 @@ struct SessionsContentView: View {
                 archiveTarget = nil
             }
         } message: { target in
-            Text(target.display_name ?? target.session_key)
+            if isNativeKernel {
+                Text("\(target.display_name ?? target.session_key)\n\(L10n.Dashboard.archiveKeepsChatSettings)")
+            } else {
+                Text(target.display_name ?? target.session_key)
+            }
         }
     }
 
@@ -252,13 +260,15 @@ struct SessionsContentView: View {
                 }
                 .help(L10n.Dashboard.notify)
 
+                let archiveBlocked = s.main == .held && isNativeKernel
                 Button {
                     archiveTarget = s
                 } label: {
                     Image(systemName: "archivebox")
                         .font(.system(size: 10))
                 }
-                .help(L10n.Dashboard.archive)
+                .disabled(archiveBlocked)
+                .help(archiveBlocked ? L10n.Dashboard.archiveMainDisabled : L10n.Dashboard.archive)
             }
             .buttonStyle(ODIconButtonStyle())
             .padding(.trailing, 10)

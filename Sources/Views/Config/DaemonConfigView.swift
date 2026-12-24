@@ -15,12 +15,23 @@ struct DaemonConfigView: View {
     @State private var didSave = false
 
     /// True when the running CLI is a unix-socket build, so the remote-access
-    /// surface (remote port + token) and the non-loopback host warning apply.
+    /// surface (remote port + token) and the non-loopback host warning apply
+    /// (pre-v0.10.0 only).
     private var supportsUnixSocket: Bool {
         DuoduoCompat.meetsMinimum(
             installed: installedDaemonVersion,
             minimum: DuoduoCompat.minVersionForUnixSocket
         )
+    }
+
+    /// True when the running CLI uses the v0.10.0+ native Rust kernel, which
+    /// manages locally over a unix socket only and ignores remote listener keys.
+    private var isNativeKernel: Bool {
+        DuoduoCompat.isNativeKernel(installedDaemonVersion)
+    }
+
+    private var hasDeprecatedRemoteConfig: Bool {
+        config.isNonLoopbackHost || !config.remotePort.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -33,7 +44,7 @@ struct DaemonConfigView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     workDirSection
                     networkSection
-                    if supportsUnixSocket {
+                    if supportsUnixSocket && !isNativeKernel {
                         remoteAccessSection
                     }
                     runtimeSection
@@ -89,17 +100,49 @@ struct DaemonConfigView: View {
     private var networkSection: some View {
         Group {
             configSectionLabel(L10n.DaemonConfig.network, mode: mode)
-            configRow(mode: mode, label: L10n.DaemonConfig.daemonHost, hint: "ALADUO_DAEMON_HOST") {
-                configTextField(text: $config.daemonHost, placeholder: "127.0.0.1")
-            }
-            if supportsUnixSocket && config.isNonLoopbackHost {
-                remoteHostWarningRow
+            if isNativeKernel {
+                configRow(mode: mode, label: L10n.DaemonConfig.daemonHost, hint: L10n.DaemonConfig.localSocketHint) {
+                    Text(L10n.DaemonConfig.localSocketOnly)
+                        .font(.system(size: 10))
+                        .foregroundStyle(OpenDuo.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if hasDeprecatedRemoteConfig {
+                    remoteDeprecatedWarningRow
+                }
+            } else {
+                configRow(mode: mode, label: L10n.DaemonConfig.daemonHost, hint: "ALADUO_DAEMON_HOST") {
+                    configTextField(text: $config.daemonHost, placeholder: "127.0.0.1")
+                }
+                if supportsUnixSocket && config.isNonLoopbackHost {
+                    remoteHostWarningRow
+                }
             }
             configRowDivider(mode: mode)
             configRow(mode: mode, label: L10n.DaemonConfig.listenPort, hint: "ALADUO_PORT") {
                 configTextField(text: $config.port, placeholder: "20233")
             }
         }
+    }
+
+    private var remoteDeprecatedWarningRow: some View {
+        HStack(alignment: .top, spacing: 6) {
+            ODStateTick(tint: OpenDuo.attention, size: 5)
+                .padding(.top, 3)
+            Text(L10n.DaemonConfig.remoteDeprecatedWarning)
+                .font(.system(size: 10))
+                .foregroundStyle(OpenDuo.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            Button(L10n.DaemonConfig.clearDeprecatedRemote) {
+                config.daemonHost = "127.0.0.1"
+                config.remotePort = ""
+            }
+            .buttonStyle(ODOutlineButtonStyle())
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
     }
 
     /// Warns that a non-loopback host now selects the opt-in remote listener

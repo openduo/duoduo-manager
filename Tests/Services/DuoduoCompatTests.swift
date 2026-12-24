@@ -141,4 +141,40 @@ final class DuoduoCompatTests: XCTestCase {
             ["alias", "lark:oc_1", "--clear"]
         )
     }
+
+    func testMinVersionForNativeKernelAndIntelCompatibilityHelpers() {
+        XCTAssertEqual(DuoduoCompat.minVersionForNativeKernel, "0.10.0")
+        XCTAssertEqual(DuoduoCompat.lastIntelCompatibleVersion, "0.9.1")
+
+        XCTAssertTrue(DuoduoCompat.isNativeKernel("0.10.0"))
+        XCTAssertFalse(DuoduoCompat.isNativeKernel("0.9.1"))
+
+        XCTAssertTrue(DuoduoCompat.supportsNativeKernel(isHostAppleSilicon: true, nodeArch: "arm64"))
+        XCTAssertFalse(DuoduoCompat.supportsNativeKernel(isHostAppleSilicon: true, nodeArch: nil))
+        XCTAssertFalse(DuoduoCompat.supportsNativeKernel(isHostAppleSilicon: true, nodeArch: ""))
+        XCTAssertFalse(DuoduoCompat.supportsNativeKernel(isHostAppleSilicon: true, nodeArch: "x64"))
+        XCTAssertFalse(DuoduoCompat.supportsNativeKernel(isHostAppleSilicon: false, nodeArch: "arm64"))
+
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(rawLatest: "0.10.0", supportsNativeKernel: true), "0.10.0")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(rawLatest: "0.10.0", supportsNativeKernel: false), "0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(rawLatest: "0.10.0-rc.1", supportsNativeKernel: false), "0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(rawLatest: "0.9.0", supportsNativeKernel: false), "0.9.0")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(forPackage: "@openduo/duoduo", rawLatest: "0.10.0", supportsNativeKernel: false), "0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(forPackage: "@openduo/channel-feishu", rawLatest: "0.10.0", supportsNativeKernel: false), "0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveLatestVersion(forPackage: "@openduo/channel-acp", rawLatest: "0.10.0", supportsNativeKernel: false), "0.10.0")
+
+        XCTAssertEqual(DuoduoCompat.effectiveInstallPackageSpec("@openduo/duoduo", supportsNativeKernel: true), "@openduo/duoduo")
+        XCTAssertEqual(DuoduoCompat.effectiveInstallPackageSpec("@openduo/duoduo", supportsNativeKernel: false), "@openduo/duoduo@0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveInstallPackageSpec("@openduo/channel-feishu", supportsNativeKernel: false), "@openduo/channel-feishu@0.9.1")
+        XCTAssertEqual(DuoduoCompat.effectiveInstallPackageSpec("@openduo/channel-acp", supportsNativeKernel: false), "@openduo/channel-acp")
+    }
+
+    func testRequiresPostUpgradeRestartForNativeKernel() {
+        XCTAssertTrue(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: "0.9.1", target: "0.10.0"))
+        XCTAssertTrue(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: "0.9.1", target: "0.10.0-rc.1"))
+        XCTAssertTrue(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: "0.9.0", target: "0.10.2"))
+        XCTAssertFalse(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: "0.10.0", target: "0.10.1"))
+        XCTAssertFalse(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: "0.8.10", target: "0.9.1"))
+        XCTAssertFalse(DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(installed: nil, target: "0.10.0"))
+    }
 }

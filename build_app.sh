@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # DuoduoManager build script
-# Builds separate arm64 and x86_64 app bundles, each with matching Node.js runtime.
+# Builds arm64 (with bundled Node.js) and universal-lite (system Node.js) app bundles.
 
 set -euo pipefail
 
@@ -22,7 +22,7 @@ VERSION=$(grep 'MARKETING_VERSION:' project.yml | sed 's/.*: *//')
 DIST_DIR="dist"
 WITH_NODE_SUFFIX="with-nodejs"
 UNIVERSAL_LITE_VARIANT="universal-lite"
-ALL_VARIANTS=("arm64-${WITH_NODE_SUFFIX}" "x86_64-${WITH_NODE_SUFFIX}" "${UNIVERSAL_LITE_VARIANT}")
+ALL_VARIANTS=("arm64-${WITH_NODE_SUFFIX}" "${UNIVERSAL_LITE_VARIANT}")
 
 # Node.js config
 NODE_VERSION="24"
@@ -63,13 +63,11 @@ bundle_node_runtime() {
 
 print_app_artifacts() {
     echo "  arm64-with-nodejs:  $(variant_app_path "arm64-${WITH_NODE_SUFFIX}")"
-    echo "  x86_64-with-nodejs: $(variant_app_path "x86_64-${WITH_NODE_SUFFIX}")"
     echo "  universal-lite:     $(variant_app_path "${UNIVERSAL_LITE_VARIANT}")"
 }
 
 print_dmg_artifacts() {
     echo "  arm64-with-nodejs DMG:  $(variant_dmg_path "arm64-${WITH_NODE_SUFFIX}")"
-    echo "  x86_64-with-nodejs DMG: $(variant_dmg_path "x86_64-${WITH_NODE_SUFFIX}")"
     echo "  universal-lite DMG:     $(variant_dmg_path "${UNIVERSAL_LITE_VARIANT}")"
 }
 
@@ -93,12 +91,6 @@ ensure_node() {
     if [ ! -f "$arm64_file" ]; then
         echo "Downloading arm64..."
         curl -L "https://nodejs.org/dist/v${NODE_FULL_VERSION}/node-v${NODE_FULL_VERSION}-darwin-arm64.tar.gz" -o "$arm64_file"
-    fi
-
-    local x64_file="${NODE_CACHE_DIR}/node-v${NODE_FULL_VERSION}-darwin-x64.tar.gz"
-    if [ ! -f "$x64_file" ]; then
-        echo "Downloading x86_64..."
-        curl -L "https://nodejs.org/dist/v${NODE_FULL_VERSION}/node-v${NODE_FULL_VERSION}-darwin-x64.tar.gz" -o "$x64_file"
     fi
 
     echo -e "${GREEN}Node.js ${NODE_FULL_VERSION} ready in ${NODE_CACHE_DIR}${NC}"
@@ -200,7 +192,6 @@ build_all() {
     universal_app_path=$(variant_app_path "${UNIVERSAL_LITE_VARIANT}")
 
     build_variant "arm64-${WITH_NODE_SUFFIX}" "$arm64_app" "yes" "arm64"
-    build_variant "x86_64-${WITH_NODE_SUFFIX}" "$x64_app" "yes" "x86_64"
 
     build_variant "$UNIVERSAL_LITE_VARIANT" "$arm64_app" "no" "arm64"
     local arm64_binary="${arm64_app}/Contents/MacOS/${APP_NAME}"
@@ -349,7 +340,7 @@ show_help() {
     echo "Usage: $0 <command>"
     echo ""
     echo "Commands:"
-    echo "  build     - Build arm64/x86_64(with-nodejs) + universal-lite(no-node) app bundles"
+    echo "  build     - Build arm64(with-nodejs) + universal-lite(no-node) app bundles"
     echo "  release   - Full release flow (build + sign + notarize + DMG for all variants)"
     echo "  sign      - Sign existing app bundles"
     echo "  dmg       - Create DMGs for all variants"

@@ -451,6 +451,154 @@ final class UpgradeServiceTests: XCTestCase {
         XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade"]])
         XCTAssertEqual(restarts.calls, [])
     }
+
+    func testUpgradeFromV091ToV0100RestartsOnceWithNewCli() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.10.0\n")
+        ])
+        let restarts = RestartRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.9.1",
+            channels: [],
+            latestVersions: ["daemon": "0.10.0"],
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.9.1 → 0.10.0"))
+        XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade"]])
+        XCTAssertEqual(restarts.calls, ["0.10.0"])
+    }
+
+    func testUpgradeFromV091ToV0100ViaNpmFallbackRestartsOnlyOnce() async throws {
+        let recorder = CommandRecorder(results: [
+            .failure(ShellError.executionFailed("cli failed", exitCode: 1)),
+            .success("npm upgraded to 0.10.0\n")
+        ])
+        let restarts = RestartRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.9.1",
+            channels: [],
+            latestVersions: ["daemon": "0.10.0"],
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.9.1 → 0.10.0"))
+        XCTAssertEqual(recorder.commands.map(\.executable), ["duoduo", "npm"])
+        XCTAssertEqual(restarts.calls, ["0.10.0"])
+    }
+
+    func testUpgradeFromPreV080ToV0100BridgesV090ThenRestartsOnceForNativeKernel() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.0\n"),
+            .success("cli upgraded to 0.10.0\n")
+        ])
+        let restarts = RestartRecorder()
+        let service = UpgradeService(healthPollInterval: .zero, maxHealthPollAttempts: 2, runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.6.0",
+            channels: [],
+            latestVersions: ["daemon": "0.10.0"],
+            restartDaemon: restarts.handler,
+            checkDaemonStatus: {
+                DaemonStatus(isRunning: true, version: "0.9.0", output: "healthy: yes\npid_alive: yes")
+            },
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" },
+            onProgress: { _, _ in }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.6.0 → 0.10.0"))
+        XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade", "0.9.0"], ["upgrade"]])
+        XCTAssertEqual(restarts.calls, ["0.10.0"])
+    }
+
+    func testUpgradeCapsAtV091WhenNativeKernelUnsupported() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.9.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let syncedPackages = StringRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+        let feishu = ChannelInfo(type: "feishu", version: "0.8.10", isRunning: false)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.8.10",
+            channels: [feishu],
+            latestVersions: ["daemon": "0.10.0", "feishu": "0.10.0"],
+            supportsNativeKernel: false,
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { pkg in
+                syncedPackages.record(pkg)
+                return "synced"
+            },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.8.10 → 0.9.1, \(feishu.displayName) 0.8.10 → 0.9.1"))
+        XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade", "0.9.1"]])
+        XCTAssertEqual(syncedPackages.values, ["@openduo/channel-feishu@0.9.1"])
+        XCTAssertEqual(restarts.calls, [])
+    }
+
+    func testUpgradeSkipsV091ToV0100WhenNativeKernelUnsupported() async throws {
+        let recorder = CommandRecorder(results: [])
+        let service = UpgradeService(runCommand: recorder.runner)
+        let feishu = ChannelInfo(type: "feishu", version: "0.9.1", isRunning: false)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.9.1",
+            channels: [feishu],
+            latestVersions: ["daemon": "0.10.0", "feishu": "0.10.0"],
+            supportsNativeKernel: false,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, "")
+        XCTAssertTrue(recorder.commands.isEmpty)
+    }
+
+    func testUpgradeWithinV010SeriesDoesNotTriggerExtraRestart() async throws {
+        let recorder = CommandRecorder(results: [
+            .success("cli upgraded to 0.10.1\n")
+        ])
+        let restarts = RestartRecorder()
+        let service = UpgradeService(runCommand: recorder.runner)
+
+        let output = try await service.upgradeAll(
+            daemonInstalledVersion: "0.10.0",
+            channels: [],
+            latestVersions: ["daemon": "0.10.1"],
+            restartDaemon: restarts.handler,
+            stopChannel: { _ in "" },
+            syncChannel: { _ in "" },
+            startChannel: { _ in "" },
+            refreshSkills: { "" }
+        )
+
+        XCTAssertEqual(output, L10n.Upgrade.updated("duoduo 0.10.0 → 0.10.1"))
+        XCTAssertEqual(recorder.commands.map(\.arguments), [["upgrade"]])
+        XCTAssertEqual(restarts.calls, [])
+    }
 }
 
 private final class ProgressRecorder: @unchecked Sendable {
@@ -475,6 +623,7 @@ private extension UpgradeService {
         daemonInstalledVersion: String,
         channels: [ChannelInfo],
         latestVersions: [String: String],
+        supportsNativeKernel: Bool = true,
         restartDaemon: @escaping (String?) async throws -> String = { _ in "" },
         stopChannel: @escaping (String) async throws -> String,
         syncChannel: @escaping (String) async throws -> String,
@@ -485,6 +634,7 @@ private extension UpgradeService {
             daemonInstalledVersion: daemonInstalledVersion,
             channels: channels,
             latestVersions: latestVersions,
+            supportsNativeKernel: supportsNativeKernel,
             restartDaemon: restartDaemon,
             stopChannel: stopChannel,
             syncChannel: syncChannel,
@@ -492,6 +642,19 @@ private extension UpgradeService {
             refreshSkills: refreshSkills,
             onProgress: { _, _ in }
         )
+    }
+}
+
+private final class StringRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+
+    var values: [String] {
+        lock.withLock { recorded }
+    }
+
+    func record(_ value: String) {
+        lock.withLock { recorded.append(value) }
     }
 }
 

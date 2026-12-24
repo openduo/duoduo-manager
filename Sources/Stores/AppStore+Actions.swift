@@ -125,11 +125,25 @@ extension AppStore {
     }
 
     func upgradeChannel(_ channelType: String) {
-        executeCommand { try await self.channelService.upgradeChannel(channelType) }
+        executeCommand {
+            let supportsNative = await self.runtimeEnvironment.detectNativeKernelSupport()
+            return try await self.channelService.upgradeChannel(channelType, supportsNativeKernel: supportsNative)
+        }
     }
 
     func installChannel(packageName: String) {
-        executeCommand { try await self.channelService.installChannel(packageName) }
+        executeCommand {
+            let supportsNative = await self.runtimeEnvironment.detectNativeKernelSupport()
+            let spec = DuoduoCompat.effectiveInstallPackageSpec(
+                packageName,
+                supportsNativeKernel: supportsNative
+            )
+            return try await self.channelService.installChannel(spec)
+        }
+    }
+
+    func fetchUsageQuota() async throws -> String {
+        try await daemonService.usageQuota()
     }
 
     /// Manual install / refresh of the bundled `openduo/duoduo` skills into
@@ -156,12 +170,14 @@ extension AppStore {
             initialOutput: L10n.Status.updatingAll,
             feedbackClearAfter: .seconds(10)
         ) {
+            let supportsNative = await self.runtimeEnvironment.detectNativeKernelSupport()
             let output = try await self.upgradeService.upgradeAll(
                 daemonInstalledVersion: self.runtime.status.version,
                 channels: self.runtime.channels,
                 latestVersions: self.updates.latestVersions,
-                // Reached on the npm-fallback path or when a pre-0.8.0 install
-                // boots the intermediate 0.9.0 bridge release before 0.9.1+.
+                supportsNativeKernel: supportsNative,
+                // Reached on npm fallback, the 0.9.0 bridge boot check, or the
+                // one-time post-upgrade restart into the native 0.10.0+ kernel.
                 // Attribute the restart to manager (see #13); the closure
                 // receives the just-installed version for the `--reason` gate.
                 restartDaemon: { installedVersion in
