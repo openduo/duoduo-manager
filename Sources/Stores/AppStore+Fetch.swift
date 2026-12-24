@@ -49,7 +49,10 @@ extension AppStore {
             let newStatus = try await daemonService.getStatus()
             var updated = newStatus
             updated.version = await resolvedDaemonVersion(statusVersion: (try? await daemonService.getVersion()) ?? "")
-            if runtime.status != updated { runtime.status = updated }
+            if runtime.status != updated {
+                runtime.status = updated
+                reconfigureConnectionsIfNeeded()
+            }
             let resolvedConfig = DaemonConfig.load(status: updated)
             if runtime.daemonConfig != resolvedConfig {
                 runtime.daemonConfig = resolvedConfig
@@ -74,16 +77,26 @@ extension AppStore {
 
     func checkForUpdates() async {
         checkForSparkleUpdateSilently?()
+        let supportsNative = await runtimeEnvironment.detectNativeKernelSupport()
+        updates.supportsNativeKernel = supportsNative
 
         if let latest = try? await versionService.getNpmLatestVersion("@openduo/duoduo") {
-            updates.latestVersions["daemon"] = latest
+            updates.latestVersions["daemon"] = DuoduoCompat.effectiveLatestVersion(
+                forPackage: "@openduo/duoduo",
+                rawLatest: latest,
+                supportsNativeKernel: supportsNative
+            )
         }
 
         for channel in runtime.channels {
             let pkg = ChannelRegistry.entry(for: channel.type, feishuConfig: runtime.feishuConfig)?.packageName
                 ?? "@openduo/channel-\(channel.type)"
             if let latest = try? await versionService.getNpmLatestVersion(pkg) {
-                updates.latestVersions[channel.type] = latest
+                updates.latestVersions[channel.type] = DuoduoCompat.effectiveLatestVersion(
+                    forPackage: pkg,
+                    rawLatest: latest,
+                    supportsNativeKernel: supportsNative
+                )
             }
         }
         updateStatusBarIcon?()

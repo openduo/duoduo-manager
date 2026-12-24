@@ -22,6 +22,12 @@ struct DaemonConfig: Sendable, Equatable {
         "http://\(daemonHost):\(port)"
     }
 
+    /// Loopback read-only endpoint used on native-kernel builds (v0.10.0+),
+    /// where `ALADUO_DAEMON_HOST` is ignored and no remote listener exists.
+    var loopbackDaemonURL: String {
+        "http://127.0.0.1:\(port)"
+    }
+
     var host: String {
         get { daemonHost }
         set { daemonHost = newValue }

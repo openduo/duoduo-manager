@@ -19,8 +19,23 @@ struct StatusBarPresentationBundle {
 
 struct StatusOperationsPresentation {
     let title: String
+    let showConsoleAndQuota: Bool
+    let openConsoleTitle: String
+    let usageQuotaTitle: String
     let installSkillsTitle: String
     let isDisabled: Bool
+}
+
+struct StatusQuotaPresentation {
+    let title: String
+    let isLoading: Bool
+    let bodyText: String
+    let isError: Bool
+    let isEmpty: Bool
+    let copyText: String
+    let copyTitle: String
+    let refreshTitle: String
+    let closeTitle: String
 }
 
 struct StatusHeaderPresentation {

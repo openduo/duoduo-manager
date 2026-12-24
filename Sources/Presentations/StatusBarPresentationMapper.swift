@@ -35,7 +35,7 @@ struct StatusBarPresentationMapper {
                 name: "Daemon",
                 version: store.runtime.status.version,
                 hasUpdate: store.hasUpdate(type: "daemon", installedVersion: store.runtime.status.version),
-                latestVersion: store.updates.latestVersions["daemon"] ?? "0.4.7",
+                latestVersion: store.effectiveLatestVersion(for: "daemon") ?? "0.4.7",
                 pid: store.runtime.status.pid,
                 isRunning: store.runtime.status.isRunning,
                 isLoading: store.command.isLoading,
@@ -68,8 +68,46 @@ struct StatusBarPresentationMapper {
     private var operations: StatusOperationsPresentation {
         StatusOperationsPresentation(
             title: L10n.Status.actions,
+            showConsoleAndQuota: DuoduoCompat.isNativeKernel(store.runtime.status.version),
+            openConsoleTitle: L10n.Status.openConsole,
+            usageQuotaTitle: L10n.Status.usageQuota,
             installSkillsTitle: L10n.Skills.install,
             isDisabled: store.command.isLoading
+        )
+    }
+
+    func quotaPresentation(isLoading: Bool, quotaText: String, quotaError: String?) -> StatusQuotaPresentation {
+        let errorText = quotaError.flatMap { $0.isEmpty ? nil : $0 }
+        let bodyText: String
+        let isError: Bool
+        let isEmpty: Bool
+        if let errorText {
+            bodyText = errorText
+            isError = true
+            isEmpty = false
+        } else if isLoading && quotaText.isEmpty {
+            bodyText = L10n.Status.quotaLoading
+            isError = false
+            isEmpty = true
+        } else if quotaText.isEmpty {
+            bodyText = L10n.Status.quotaEmpty
+            isError = false
+            isEmpty = true
+        } else {
+            bodyText = quotaText
+            isError = false
+            isEmpty = false
+        }
+        return StatusQuotaPresentation(
+            title: L10n.Status.quotaTitle,
+            isLoading: isLoading,
+            bodyText: bodyText,
+            isError: isError,
+            isEmpty: isEmpty,
+            copyText: errorText ?? quotaText,
+            copyTitle: L10n.Status.quotaCopy,
+            refreshTitle: L10n.Status.quotaRefresh,
+            closeTitle: L10n.Status.quotaClose
         )
     }
 
@@ -79,7 +117,7 @@ struct StatusBarPresentationMapper {
             name: channel.displayName,
             version: channel.version,
             hasUpdate: store.hasUpdate(type: channel.type, installedVersion: channel.version),
-            latestVersion: store.updates.latestVersions[channel.type] ?? "0.3.1",
+            latestVersion: store.effectiveLatestVersion(for: channel.type) ?? "0.3.1",
             pid: channel.pid,
             isRunning: channel.isRunning,
             isLoading: store.command.isLoading,

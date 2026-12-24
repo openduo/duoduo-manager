@@ -241,4 +241,106 @@ final class StatusBarPresentationMapperTests: XCTestCase {
         XCTAssertTrue(mapper.channelCard(for: channel).isUpdating)
         XCTAssertFalse(mapper.make(expandedEventIDs: []).daemonCard.isUpdating)
     }
+
+    func testOperationsMenuGatesConsoleAndQuotaToNativeKernel() {
+        let legacyStore = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.9.1", pid: "11", output: "", lastUpdated: .now)
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies()
+        )
+        let nativeStore = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.10.0", pid: "11", output: "", lastUpdated: .now)
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies()
+        )
+
+        let legacyOps = StatusBarPresentationMapper(store: legacyStore).make(expandedEventIDs: []).operations
+        let nativeOps = StatusBarPresentationMapper(store: nativeStore).make(expandedEventIDs: []).operations
+
+        XCTAssertFalse(legacyOps.showConsoleAndQuota)
+        XCTAssertTrue(nativeOps.showConsoleAndQuota)
+        XCTAssertEqual(nativeOps.openConsoleTitle, L10n.Status.openConsole)
+        XCTAssertEqual(nativeOps.usageQuotaTitle, L10n.Status.usageQuota)
+    }
+
+    func testLatestVersionCapsDaemonAndFeishuWhenNativeKernelUnsupported() {
+        let feishu = ChannelInfo(type: "feishu", version: "0.8.10", isRunning: true, pid: "22")
+        let store = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.8.10", pid: "11", output: "", lastUpdated: .now),
+                channels: [feishu]
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(latestVersions: ["daemon": "0.10.0", "feishu": "0.10.0"]),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies(
+                runtimeEnvironment: FakeRuntimeEnvironment(supportsNativeKernel: false)
+            )
+        )
+
+        let mapper = StatusBarPresentationMapper(store: store)
+        let bundle = mapper.make(expandedEventIDs: [])
+        let feishuCard = mapper.channelCard(for: feishu)
+
+        XCTAssertTrue(bundle.daemonCard.hasUpdate)
+        XCTAssertEqual(bundle.daemonCard.latestVersion, "0.9.1")
+        XCTAssertTrue(feishuCard.hasUpdate)
+        XCTAssertEqual(feishuCard.latestVersion, "0.9.1")
+    }
+
+    func testLatestVersionUsesCachedDetectedNativeKernelSupport() {
+        let store = AppStore(
+            runtime: RuntimeStore(
+                status: DaemonStatus(isRunning: true, version: "0.8.10", pid: "11", output: "", lastUpdated: .now)
+            ),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(latestVersions: ["daemon": "0.10.0"], supportsNativeKernel: false),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies(
+                runtimeEnvironment: FakeRuntimeEnvironment(supportsNativeKernel: true)
+            )
+        )
+
+        let bundle = StatusBarPresentationMapper(store: store).make(expandedEventIDs: [])
+        XCTAssertEqual(bundle.daemonCard.latestVersion, "0.9.1")
+    }
+
+    func testQuotaPresentationStates() {
+        let store = AppStore(
+            runtime: RuntimeStore(),
+            dashboard: DashboardStore(),
+            updates: UpdateStore(),
+            command: CommandStore(),
+            dependencies: TestFactory.dependencies()
+        )
+        let mapper = StatusBarPresentationMapper(store: store)
+
+        let loading = mapper.quotaPresentation(isLoading: true, quotaText: "", quotaError: nil)
+        XCTAssertEqual(loading.bodyText, L10n.Status.quotaLoading)
+        XCTAssertTrue(loading.isEmpty)
+        XCTAssertFalse(loading.isError)
+
+        let empty = mapper.quotaPresentation(isLoading: false, quotaText: "", quotaError: nil)
+        XCTAssertEqual(empty.bodyText, L10n.Status.quotaEmpty)
+        XCTAssertTrue(empty.isEmpty)
+
+        let loaded = mapper.quotaPresentation(isLoading: false, quotaText: "Claude 5h: 12%", quotaError: nil)
+        XCTAssertEqual(loaded.bodyText, "Claude 5h: 12%")
+        XCTAssertEqual(loaded.copyText, "Claude 5h: 12%")
+        XCTAssertFalse(loaded.isEmpty)
+        XCTAssertFalse(loaded.isError)
+
+        let failed = mapper.quotaPresentation(isLoading: false, quotaText: "", quotaError: "boom")
+        XCTAssertEqual(failed.bodyText, "boom")
+        XCTAssertEqual(failed.copyText, "boom")
+        XCTAssertTrue(failed.isError)
+    }
 }

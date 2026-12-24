@@ -12,6 +12,7 @@ protocol DaemonServicing: Sendable {
         installedVersion: String?
     ) async throws -> String
     func newDaemonToken(force: Bool) async throws -> String
+    func usageQuota() async throws -> String
 }
 
 protocol ChannelServicing: Sendable {
@@ -19,7 +20,7 @@ protocol ChannelServicing: Sendable {
     func getChannelStatus(_ channelType: String) async throws -> ChannelInfo
     func startChannel(_ channelType: String, extraEnv: [String: String]) async throws -> String
     func stopChannel(_ channelType: String) async throws -> String
-    func upgradeChannel(_ channelType: String) async throws -> String
+    func upgradeChannel(_ channelType: String, supportsNativeKernel: Bool) async throws -> String
     func installChannel(_ packageName: String) async throws -> String
     func syncChannel(_ packageName: String) async throws -> String
 }
@@ -51,6 +52,7 @@ protocol UpgradeServicing: Sendable {
         daemonInstalledVersion: String,
         channels: [ChannelInfo],
         latestVersions: [String: String],
+        supportsNativeKernel: Bool,
         restartDaemon: (String?) async throws -> String,
         checkDaemonStatus: () async throws -> DaemonStatus,
         stopChannel: (String) async throws -> String,
@@ -69,6 +71,8 @@ protocol RuntimeEnvironmentProviding: Sendable {
     var isDuoduoInstalled: Bool { get }
     var hasBundledNode: Bool { get }
     var hasSystemNode: Bool { get }
+    var supportsNativeKernel: Bool { get }
+    func detectNativeKernelSupport() async -> Bool
     func installDuoduo() async throws -> String
 }
 
@@ -76,6 +80,11 @@ struct LiveRuntimeEnvironment: RuntimeEnvironmentProviding {
     var isDuoduoInstalled: Bool { NodeRuntime.isDuoduoInstalled }
     var hasBundledNode: Bool { NodeRuntime.hasBundledNode }
     var hasSystemNode: Bool { NodeRuntime.hasSystemNode }
+    var supportsNativeKernel: Bool { NodeRuntime.supportsNativeKernelHost }
+
+    func detectNativeKernelSupport() async -> Bool {
+        await NodeRuntime.detectNativeKernelSupport()
+    }
 
     func installDuoduo() async throws -> String {
         try await NodeRuntime.installDuoduo()

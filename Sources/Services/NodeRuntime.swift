@@ -49,6 +49,29 @@ struct NodeRuntime: Sendable {
     static var hasSystemNode: Bool { SystemRuntime.hasSystemNode }
     static var hasSystemDuoduo: Bool { SystemRuntime.hasSystemDuoduo }
 
+    /// Fast synchronous host check (Apple Silicon, not Rosetta-translated).
+    static var supportsNativeKernelHost: Bool {
+        DuoduoCompat.isHostAppleSilicon
+    }
+
+    /// Probes the effective Node binary architecture so Rosetta x86_64 Node
+    /// on Apple Silicon hardware is also capped at duoduo `0.9.1`.
+    static func detectNativeKernelSupport() async -> Bool {
+        guard DuoduoCompat.isHostAppleSilicon else { return false }
+        if runtimeMode == .bundled {
+            return true
+        }
+        let arch = try? await ShellService.run(
+            "node",
+            arguments: ["-p", "process.arch"],
+            environment: environment
+        )
+        return DuoduoCompat.supportsNativeKernel(
+            isHostAppleSilicon: true,
+            nodeArch: arch
+        )
+    }
+
     // MARK: - Shared helpers
 
     private static func packageDir(fromDuoduoExecutablePath path: String) -> String? {
@@ -151,9 +174,13 @@ struct NodeRuntime: Sendable {
         }
 
         static func installDuoduo() async throws -> String {
+            let spec = DuoduoCompat.effectiveInstallPackageSpec(
+                "@openduo/duoduo",
+                supportsNativeKernel: DuoduoCompat.isHostAppleSilicon
+            )
             return try await ShellService.run(
                 "npm",
-                arguments: ["install", "-g", "@openduo/duoduo"],
+                arguments: ["install", "-g", spec],
                 environment: environment
             )
         }
@@ -195,9 +222,14 @@ struct NodeRuntime: Sendable {
         static var isDuoduoInstalled: Bool { hasSystemDuoduo }
 
         static func installDuoduo() async throws -> String {
-            try await ShellService.run(
+            let supportsNative = await NodeRuntime.detectNativeKernelSupport()
+            let spec = DuoduoCompat.effectiveInstallPackageSpec(
+                "@openduo/duoduo",
+                supportsNativeKernel: supportsNative
+            )
+            return try await ShellService.run(
                 "npm",
-                arguments: ["install", "-g", "@openduo/duoduo"],
+                arguments: ["install", "-g", spec],
                 environment: environment
             )
         }

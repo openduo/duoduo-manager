@@ -78,6 +78,7 @@ final class DaemonService: Sendable {
     /// Generate a new remote-access token via `duoduo daemon token new`.
     /// Pass `force: true` to rotate an existing token (`token new --force`).
     /// Returns the raw CLI stdout (the token body, printed once).
+    /// Removed in duoduo v0.10.0 (native kernel manages locally over socket).
     func newDaemonToken(force: Bool = false) async throws -> String {
         var arguments = ["daemon", "token", "new"]
         if force { arguments.append("--force") }
@@ -85,6 +86,17 @@ final class DaemonService: Sendable {
             NodeRuntime.duoduoPath,
             arguments: arguments,
             environment: NodeRuntime.duoduoSpawnEnv,
+            workingDirectory: NodeRuntime.duoduoPackageDir
+        )
+    }
+
+    /// Reads subscription usage quota windows reported by the runtimes
+    /// via `duoduo usage quota` (available in duoduo v0.10.0+).
+    func usageQuota() async throws -> String {
+        try await ShellService.run(
+            NodeRuntime.duoduoPath,
+            arguments: ["usage", "quota"],
+            environment: daemonEnv,
             workingDirectory: NodeRuntime.duoduoPackageDir
         )
     }

@@ -15,8 +15,8 @@ make run             # Build + launch in Debug, forces system Node.js + universa
 make run-release     # Release build + launch
 make clean           # Remove .build/ and dist/
 
-make app             # 3 .app bundles (arm64-with-nodejs, x86_64-with-nodejs, universal-lite) via build_app.sh
-make dmg             # 3 DMGs from existing app bundles
+make app             # 2 .app bundles (arm64-with-nodejs, universal-lite) via build_app.sh
+make dmg             # 2 DMGs from existing app bundles
 make publish         # Full release: build + sign + DMG + notarize (requires .secret.env or env vars)
 
 make version                        # Print MARKETING_VERSION from project.yml
@@ -92,13 +92,14 @@ Channel lifecycle (e.g. Feishu) goes through `duoduo channel <type> start | stop
 
 ## Build variants and packaging
 
-`build_app.sh` produces three variants — names are load-bearing because **Sparkle uses the variant string as its update channel** (see `SPUUpdaterDelegate.allowedChannels` in `DuoduoManagerApp.swift` and the appcast generation in `.github/workflows/release.yml`):
+`build_app.sh` produces two variants — names are load-bearing because **Sparkle uses the variant string as its update channel** (see `SPUUpdaterDelegate.allowedChannels` in `DuoduoManagerApp.swift` and the appcast generation in `.github/workflows/release.yml`):
 
 | Variant | `DuoduoBuildVariant` | `DuoduoNodeRuntimeMode` | Bundled Node |
 |---|---|---|---|
 | `arm64-with-nodejs` | `arm64-with-nodejs` | `bundled` | yes |
-| `x86_64-with-nodejs` | `x86_64-with-nodejs` | `bundled` | yes |
-| `universal-lite` | `universal-lite` | `system` | no (lipo'd binary, system Node 22+) |
+| `universal-lite` | `universal-lite` | `system` | no (lipo'd binary, system Node 22+; Intel capped at duoduo `0.9.1`) |
+
+On `duoduo v0.10.0+`, the daemon kernel is native Rust (`darwin-arm64` only on macOS), while Node.js 22+ is still required for the CLI and channel plugins. `x86_64-with-nodejs` is no longer published.
 
 Both Info.plist keys are written by `build_app.sh` per variant. If you add a new variant, you must also update the appcast generation block in `.github/workflows/release.yml`.
 

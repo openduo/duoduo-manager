@@ -90,6 +90,7 @@ struct UpgradeService: Sendable {
         daemonInstalledVersion: String,
         channels: [ChannelInfo],
         latestVersions: [String: String],
+        supportsNativeKernel: Bool = true,
         restartDaemon: (String?) async throws -> String,
         checkDaemonStatus: () async throws -> DaemonStatus = {
             DaemonStatus(isRunning: true, output: "healthy: yes")
@@ -100,17 +101,32 @@ struct UpgradeService: Sendable {
         refreshSkills: () async throws -> String,
         onProgress: @escaping @Sendable (String, UpgradeTarget?) async -> Void
     ) async throws -> String {
+        let effectiveDaemonLatest: String? = latestVersions["daemon"].map {
+            DuoduoCompat.effectiveLatestVersion(
+                rawLatest: $0,
+                supportsNativeKernel: supportsNativeKernel
+            )
+        }
         let daemonNeedsUpdate: Bool = {
-            guard let latest = latestVersions["daemon"], !latest.isEmpty, !daemonInstalledVersion.isEmpty
+            guard let latest = effectiveDaemonLatest, !latest.isEmpty, !daemonInstalledVersion.isEmpty
             else { return false }
             return DuoduoCompat.isStrictlyOlder(daemonInstalledVersion, than: latest)
         }()
 
-        let channelsToUpdate = channels.filter { ch in
-            guard let latest = latestVersions[ch.type], !latest.isEmpty, !ch.version.isEmpty
-            else { return false }
-            return DuoduoCompat.isStrictlyOlder(ch.version, than: latest)
+        let effectiveChannelTargets: [(channel: ChannelInfo, targetVersion: String)] = channels.compactMap { ch in
+            guard let rawLatest = latestVersions[ch.type], !rawLatest.isEmpty, !ch.version.isEmpty
+            else { return nil }
+            let pkg = ChannelRegistry.entry(for: ch.type, feishuConfig: FeishuConfig())?.packageName
+                ?? "@openduo/channel-\(ch.type)"
+            let target = DuoduoCompat.effectiveLatestVersion(
+                forPackage: pkg,
+                rawLatest: rawLatest,
+                supportsNativeKernel: supportsNativeKernel
+            )
+            guard DuoduoCompat.isStrictlyOlder(ch.version, than: target) else { return nil }
+            return (ch, target)
         }
+        let channelsToUpdate = effectiveChannelTargets.map(\.channel)
 
         guard daemonNeedsUpdate || !channelsToUpdate.isEmpty else { return "" }
 
@@ -130,7 +146,7 @@ struct UpgradeService: Sendable {
                 stoppedChannelTypes.append(ch.type)
             }
 
-            if daemonNeedsUpdate, let latest = latestVersions["daemon"] {
+            if daemonNeedsUpdate, let latest = effectiveDaemonLatest {
                 var currentDaemonVersion = daemonInstalledVersion
 
                 // v0.9.1 dropped one-shot boot migrations for installs < 0.8.0.
@@ -166,22 +182,32 @@ struct UpgradeService: Sendable {
                     currentDaemonVersion = bridge
                 }
 
+                // On Intel/Rosetta hosts, pin explicitly to the capped version
+                // (e.g. `0.9.1`) so `duoduo upgrade` never pulls `0.10.0+`.
+                let pinnedTarget: String? = supportsNativeKernel ? nil : latest
+                let needsNativeKernelRestart = DuoduoCompat.requiresPostUpgradeRestartForNativeKernel(
+                    installed: currentDaemonVersion,
+                    target: latest
+                )
+
                 var usedNpmFallback = false
                 try await runStep(
                     L10n.Upgrade.updatingDaemon(from: currentDaemonVersion, to: latest),
                     target: .daemon,
                     onProgress: onProgress
                 ) {
-                    let result = try await upgradeDaemon()
+                    let result = try await upgradeDaemon(pinnedVersion: pinnedTarget)
                     usedNpmFallback = result.usedNpmFallback
                 }
                 completed.append("duoduo \(daemonInstalledVersion) → \(latest)")
 
-                // The npm fallback path does not reload the daemon. `duoduo
-                // upgrade` restarts unconditionally — on a stopped daemon the
-                // restart command starts it — so the fallback does the same:
-                // end state is the new version running, however it was before.
-                if usedNpmFallback {
+                // Restart once with the newly installed CLI when either:
+                // 1) npm fallback ran (it does not reload the daemon), or
+                // 2) we crossed from < 0.10.0 into 0.10.0+ — when a 0.9.x CLI
+                //    runs `duoduo upgrade`, launchd stays on Node until
+                //    `duoduo daemon restart` is run once with the 0.10.0+ CLI
+                //    so launchd starts the native Rust kernel directly.
+                if usedNpmFallback || needsNativeKernelRestart {
                     await onProgress(L10n.Upgrade.restartingDaemon, .daemon)
                     do {
                         _ = try await restartDaemon(latest)
@@ -194,16 +220,16 @@ struct UpgradeService: Sendable {
                 }
             }
 
-            for ch in channelsToUpdate {
-                let latest = latestVersions[ch.type] ?? ""
+            for (ch, latest) in effectiveChannelTargets {
                 let pkg = ChannelRegistry.entry(for: ch.type, feishuConfig: FeishuConfig())?.packageName
                     ?? "@openduo/channel-\(ch.type)"
+                let syncSpec = DuoduoCompat.effectiveInstallPackageSpec(pkg, supportsNativeKernel: supportsNativeKernel)
                 try await runStep(
                     L10n.Upgrade.updatingChannel(ch.displayName, from: ch.version, to: latest),
                     target: .channel(ch.type),
                     onProgress: onProgress
                 ) {
-                    _ = try await syncChannel(pkg)
+                    _ = try await syncChannel(syncSpec)
                 }
                 completed.append("\(ch.displayName) \(ch.version) → \(latest)")
                 if ch.isRunning {

@@ -73,8 +73,14 @@ final class AppStore {
         skillService = dependencies.makeSkillService()
     }
 
+    var effectiveDaemonURL: String {
+        DuoduoCompat.isNativeKernel(runtime.status.version)
+            ? runtime.daemonConfig.loopbackDaemonURL
+            : runtime.daemonConfig.daemonURL
+    }
+
     func reconfigureConnectionsIfNeeded() {
-        let daemonURL = runtime.daemonConfig.daemonURL
+        let daemonURL = effectiveDaemonURL
         if daemonService.daemonURL != daemonURL {
             daemonService = dependencies.makeDaemonService(daemonURL)
             channelService = dependencies.makeChannelService(daemonURL)
@@ -86,9 +92,26 @@ final class AppStore {
         }
     }
 
+    func effectiveLatestVersion(for type: String) -> String? {
+        guard let rawLatest = updates.latestVersions[type], !rawLatest.isEmpty else { return nil }
+        let packageName: String = {
+            if type == "daemon" {
+                return "@openduo/duoduo"
+            }
+            return ChannelRegistry.entry(for: type, feishuConfig: runtime.feishuConfig)?.packageName
+                ?? "@openduo/channel-\(type)"
+        }()
+        let supportsNative = updates.supportsNativeKernel ?? runtimeEnvironment.supportsNativeKernel
+        return DuoduoCompat.effectiveLatestVersion(
+            forPackage: packageName,
+            rawLatest: rawLatest,
+            supportsNativeKernel: supportsNative
+        )
+    }
+
     func hasUpdate(type: String, installedVersion: String) -> Bool {
         guard !installedVersion.isEmpty,
-              let latest = updates.latestVersions[type], !latest.isEmpty
+              let latest = effectiveLatestVersion(for: type)
         else { return false }
         return DuoduoCompat.isStrictlyOlder(installedVersion, than: latest)
     }

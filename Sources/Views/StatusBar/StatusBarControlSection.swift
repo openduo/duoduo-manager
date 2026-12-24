@@ -9,12 +9,26 @@ private enum StatusCardLayout {
 
 struct StatusOperationsMenu: View {
     let title: String
+    let showConsoleAndQuota: Bool
+    let openConsoleTitle: String
+    let usageQuotaTitle: String
     let installSkillsTitle: String
     let isDisabled: Bool
+    let onOpenConsole: () -> Void
+    let onShowUsageQuota: () -> Void
     let onInstallSkills: () -> Void
 
     var body: some View {
         Menu {
+            if showConsoleAndQuota {
+                Button(action: onOpenConsole) {
+                    Label(openConsoleTitle, systemImage: "terminal")
+                }
+                Button(action: onShowUsageQuota) {
+                    Label(usageQuotaTitle, systemImage: "gauge.with.dots.needle.bottom.50percent")
+                }
+                Divider()
+            }
             Button(action: onInstallSkills) {
                 Label(installSkillsTitle, systemImage: "sparkles")
             }
@@ -310,5 +324,66 @@ struct StatusInstallCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .odPanel(surface: OpenDuo.surfaceInset, border: OpenDuo.borderSubtle)
+    }
+}
+
+struct StatusUsageQuotaSheet: View {
+    let presentation: StatusQuotaPresentation
+    let onCopy: () -> Void
+    let onRefresh: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                ODKicker(text: presentation.title, tint: OpenDuo.textKicker)
+                Spacer()
+                if presentation.isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(OpenDuo.textSecondary)
+                }
+            }
+
+            if presentation.isError || (presentation.isLoading && presentation.isEmpty) {
+                Text(presentation.bodyText)
+                    .font(.odMono(10))
+                    .foregroundStyle(presentation.isError ? OpenDuo.alert : OpenDuo.textMuted)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                    .padding(10)
+                    .odInset()
+            } else {
+                ScrollView {
+                    Text(presentation.bodyText)
+                        .font(.odMono(10))
+                        .foregroundStyle(presentation.isEmpty ? OpenDuo.textMuted : OpenDuo.textPrimary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(10)
+                }
+                .frame(minHeight: 140, maxHeight: 280)
+                .odInset()
+            }
+
+            HStack(spacing: 8) {
+                Button(presentation.copyTitle, action: onCopy)
+                    .buttonStyle(ODOutlineButtonStyle())
+                    .disabled(presentation.copyText.isEmpty)
+
+                Button(presentation.refreshTitle, action: onRefresh)
+                    .buttonStyle(ODOutlineButtonStyle())
+                    .disabled(presentation.isLoading)
+
+                Spacer()
+
+                Button(presentation.closeTitle, action: onClose)
+                    .buttonStyle(ODPrimaryButtonStyle())
+            }
+        }
+        .padding(16)
+        .frame(width: 440)
+        .background(OpenDuo.page)
+        .odChrome()
     }
 }

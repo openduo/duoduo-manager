@@ -56,8 +56,7 @@ A macOS menu bar application for managing the [duoduo](https://github.com/opendu
 Download the DMG for your architecture from [Releases](https://github.com/openduo/duoduo-manager/releases):
 
 - `DuoduoManager-*-arm64-with-nodejs.dmg` — Apple Silicon (bundled Node.js, no extra setup)
-- `DuoduoManager-*-x86_64-with-nodejs.dmg` — Intel (bundled Node.js, no extra setup)
-- `DuoduoManager-*-universal-lite.dmg` — Universal binary, uses system Node.js (Node.js 22+ required)
+- `DuoduoManager-*-universal-lite.dmg` — Universal binary, uses system Node.js (Node.js 22+ required; Intel Macs are capped at duoduo `v0.9.1`)
 
 ### From source
 
@@ -75,6 +74,7 @@ make app        # Build arm64 + x86_64 .app bundles
 
 For `*-with-nodejs` builds, no extra runtime setup is required.
 For `*-universal-lite` builds, install Node.js 22+ on your system.
+On `duoduo v0.10.0+`, the daemon kernel is native Rust (Apple Silicon only on macOS), while Node.js 22+ is still required for the CLI and channel plugins. Intel Macs and Rosetta Node.js stay capped at duoduo `v0.9.1`.
 
 ## Development
 
@@ -93,8 +93,8 @@ Open `DuoduoManager.xcodeproj` in Xcode after running `make project`. The Xcode 
 ### Release Artifacts
 
 ```bash
-make app        # Build 3 .app bundles: arm64/x86_64 with-nodejs + universal-lite
-make dmg        # Create 3 DMGs with unified naming
+make app        # Build 2 .app bundles: arm64-with-nodejs + universal-lite
+make dmg        # Create 2 DMGs with unified naming
 make release    # Full release: build + sign + notarize + DMG
 ```
 

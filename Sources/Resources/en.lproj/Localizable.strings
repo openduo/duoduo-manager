@@ -7,6 +7,14 @@
 "status.updateAll" = "Update all";
 "status.updatingAll" = "Updating...";
 "status.actions" = "Actions";
+"status.openConsole" = "Open Console";
+"status.usageQuota" = "Usage Quota";
+"status.quotaTitle" = "Usage Quota";
+"status.quotaLoading" = "Loading quota...";
+"status.quotaEmpty" = "No quota data reported.";
+"status.quotaCopy" = "Copy";
+"status.quotaRefresh" = "Refresh";
+"status.quotaClose" = "Close";
 "status.install" = "Install";
 "status.clear" = "Clear";
 "status.quit" = "Quit";
@@ -62,6 +70,10 @@
 "daemonConfig.daemonTokenGenerated" = "Token generated (shown below). Store it now — it is not shown again.";
 "daemonConfig.remoteHostWarning" = "A non-loopback host now selects the opt-in remote listener, which starts only with a token and a distinct remote port. Without both the daemon refuses to start.";
 "daemonConfig.remoteRequiresRestart" = "Changes to host, remote port, or token take effect after a daemon restart.";
+"daemonConfig.localSocketHint" = "local socket";
+"daemonConfig.localSocketOnly" = "Local unix socket only (remote management listener removed in v0.10.0+).";
+"daemonConfig.remoteDeprecatedWarning" = "ALADUO_DAEMON_HOST and ALADUO_REMOTE_PORT are ignored on v0.10.0+ (native kernel listens locally only).";
+"daemonConfig.clearDeprecatedRemote" = "Clear";
 
 /* Feishu Config */
 "feishuConfig.title" = "Feishu Settings";
@@ -105,6 +117,8 @@
 "dashboard.alias" = "Alias";
 "dashboard.notify" = "Notify";
 "dashboard.archive" = "Archive";
+"dashboard.archiveMainDisabled" = "Main session cannot be archived on v0.10.0+ (use /clear instead).";
+"dashboard.archiveKeepsChatSettings" = "Chat settings and channel bindings remain in place on v0.10.0+.";
 "dashboard.archiveSessionTitle" = "Archive session?";
 "dashboard.sessionAliasTitle" = "session alias";
 "dashboard.displayNamePlaceholder" = "display name";

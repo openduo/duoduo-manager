@@ -34,10 +34,11 @@ final class DashboardModelsTests: XCTestCase {
         XCTAssertEqual(boolEntry.value, "true")
     }
 
-    func testBuildDotEnvMapsKnownGroupsAndSkipsUnsetValues() throws {
+    func testBuildDotEnvMapsKnownGroupsAndSkipsRemovedOrUnsetValues() throws {
         let config = SystemConfig(
             network: [
-                "port": try decodeConfigEntry(#"{"value":20233,"source":"env"}"#)
+                "port": try decodeConfigEntry(#"{"value":20233,"source":"env"}"#),
+                "daemon_host": try decodeConfigEntry(#"{"value":"0.0.0.0","source":"env"}"#)
             ],
             sessions: nil,
             cadence: nil,
@@ -46,8 +47,11 @@ final class DashboardModelsTests: XCTestCase {
             ],
             logging: [
                 "log_level": try decodeConfigEntry(#"{"value":"info","source":"env"}"#),
+                "telemetry_enabled": try decodeConfigEntry(#"{"value":false,"source":"env"}"#),
                 "log_runner_tool_events": try decodeConfigEntry(#"{"value":true,"source":"env"}"#),
-                "sdk_debug": try decodeConfigEntry(#"{"value":true,"source":"unset"}"#)
+                "log_runner_thought_chunks": try decodeConfigEntry(#"{"value":true,"source":"env"}"#),
+                "log_session_lifecycle": try decodeConfigEntry(#"{"value":true,"source":"env"}"#),
+                "sdk_debug": try decodeConfigEntry(#"{"value":true,"source":"env"}"#)
             ],
             sdk: [
                 "base_url": try decodeConfigEntry(#"{"value":"https://example.com","source":"env"}"#),
@@ -65,12 +69,16 @@ final class DashboardModelsTests: XCTestCase {
         XCTAssertTrue(dotenv.contains("ALADUO_PORT=20233"))
         XCTAssertTrue(dotenv.contains("ALADUO_NOTIFY_UNCONSUMED_HOURS=1"))
         XCTAssertTrue(dotenv.contains("ALADUO_LOG_LEVEL=info"))
-        XCTAssertTrue(dotenv.contains("ALADUO_LOG_RUNNER_TOOL_EVENTS=true"))
+        XCTAssertTrue(dotenv.contains("ALADUO_TELEMETRY_ENABLED=false"))
         XCTAssertTrue(dotenv.contains("ANTHROPIC_BASE_URL=https://example.com"))
         XCTAssertTrue(dotenv.contains("ANTHROPIC_DEFAULT_SONNET=glm-5"))
         XCTAssertTrue(dotenv.contains("ALADUO_WORK_DIR=/tmp/work"))
         XCTAssertTrue(dotenv.contains("ALADUO_KERNEL_DIR=/tmp/kernel"))
-        XCTAssertFalse(dotenv.contains("sdk_debug"))
+        XCTAssertFalse(dotenv.contains("ALADUO_DAEMON_HOST"))
+        XCTAssertFalse(dotenv.contains("ALADUO_LOG_RUNNER_TOOL_EVENTS"))
+        XCTAssertFalse(dotenv.contains("ALADUO_LOG_RUNNER_THOUGHT_CHUNKS"))
+        XCTAssertFalse(dotenv.contains("ALADUO_LOG_SESSION_LIFECYCLE"))
+        XCTAssertFalse(dotenv.contains("ALADUO_SDK_DEBUG"))
     }
 
     func testSessionInfoDecodesAgentRuntime() throws {
